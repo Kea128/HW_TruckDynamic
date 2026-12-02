@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" width="1100" height="540" role="img" aria-labelledby="title desc">
   <title id="title">Six-state path-error geometry</title>
-  <desc id="desc">Time-parameterized reference trajectory with lateral error ey, heading error e_psi, and longitudinal matching ex = 0.</desc>
+  <desc id="desc">Time-parameterized reference trajectory with lateral error ey, heading error e_psi, and first-order longitudinal matching (ex small, not necessarily zero).</desc>
   <defs>
     <marker id="pArrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0,1.5 L12,6 L0,10.5 Z" fill="#1f2937"/>
@@ -19,13 +19,13 @@
 
   <rect x="0" y="0" width="1100" height="540" fill="#fafbfc"/>
   <text x="550" y="36" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="20" font-weight="600" fill="#111827">Six-state path-error model</text>
-  <text x="550" y="58" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#6b7280">Error at tractor CG O<tspan baseline-shift="sub" font-size="9">1</tspan>. Reference point p<tspan baseline-shift="sub" font-size="9">ref</tspan> travels at speed U. Longitudinal matching e<tspan baseline-shift="sub" font-size="9">x</tspan> &#x2261; 0, not closest-point Frenet.</text>
+  <text x="550" y="58" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#6b7280">Error at tractor CG O<tspan baseline-shift="sub" font-size="9">1</tspan>. Reference point p<tspan baseline-shift="sub" font-size="9">ref</tspan> travels at speed U. First-order longitudinal matching (e<tspan baseline-shift="sub" font-size="9">x</tspan> small), not closest-point Frenet.</text>
 
   <circle cx="560" cy="96" r="3.5" fill="#6b7280"/>
   <text x="572" y="92" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#6b7280">curvature center</text>
 
-  <path d="M 210,360 A 320,320 0 0 1 920,250" fill="none" stroke="#9ca3af" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
-  <path d="M 210,360 A 320,320 0 0 1 920,250" fill="none" stroke="#374151" stroke-width="2.2"/>
+  <path d="M 314.9,301.7 A 320,320 0 0 0 774.1,333.8" fill="none" stroke="#9ca3af" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 314.9,301.7 A 320,320 0 0 0 774.1,333.8" fill="none" stroke="#374151" stroke-width="2.2"/>
 
   <line x1="624" y1="548" x2="574" y2="196" stroke="#9ca3af" stroke-width="1.1" stroke-dasharray="5 4"/>
 
@@ -33,9 +33,9 @@
   <text x="618" y="436" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic">p<tspan baseline-shift="sub" font-size="11">ref</tspan></text>
 
   <line x1="604.5" y1="412.9" x2="704" y2="398.9" stroke="#111827" stroke-width="2" marker-end="url(#pArrow)"/>
-  <text x="710" y="394" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">t<tspan baseline-shift="sub" font-size="10">ref</tspan></text>
+  <text x="710" y="394" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">e<tspan baseline-shift="sub" font-size="10">x,ref</tspan></text>
   <line x1="604.5" y1="412.9" x2="590.5" y2="318" stroke="#0f766e" stroke-width="2" marker-end="url(#pTeal)"/>
-  <text x="548" y="308" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#0f766e">n<tspan baseline-shift="sub" font-size="10">ref</tspan></text>
+  <text x="514" y="308" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#0f766e">e<tspan baseline-shift="sub" font-size="10">y,ref</tspan></text>
 
   <circle cx="592.5" cy="327.8" r="6.2" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.2"/>
   <text x="560" y="318" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic" fill="#1d4ed8">O<tspan baseline-shift="sub" font-size="11">1</tspan></text>
@@ -59,7 +59,7 @@
   <text x="678" y="298" font-family="Cambria, Times New Roman, serif" font-size="16" font-style="italic" fill="#b45309">e<tspan baseline-shift="sub" font-size="11">&#x03C8;</tspan></text>
   <text x="696" y="314" font-family="Cambria, Times New Roman, serif" font-size="12" font-style="italic" fill="#6b7280">= &#x03B8;<tspan baseline-shift="sub" font-size="9">1</tspan> &#x2212; &#x03B8;<tspan baseline-shift="sub" font-size="9">ref</tspan></text>
 
-  <path d="M780,318 A40,40 0 0 1 812,292" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#pOrange)"/>
+  <path d="M812,292 A40,40 0 0 0 780,318" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#pOrange)"/>
   <text x="820" y="288" font-family="Cambria, Times New Roman, serif" font-size="16" font-style="italic" fill="#7c3aed">&#x03C1;</text>
   <text x="836" y="288" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#7c3aed">left-turn +</text>
   <text x="820" y="306" font-family="Cambria, Times New Roman, serif" font-size="12" font-style="italic" fill="#6b7280">&#x03B8;&#x0307;<tspan baseline-shift="sub" font-size="9">ref</tspan> = U &#x03C1;</text>
@@ -68,8 +68,8 @@
   <text x="838" y="322" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#b45309">U</text>
 
   <rect x="430" y="250" width="132" height="40" rx="4" fill="#fff" stroke="#e5e7eb"/>
-  <text x="496" y="268" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#111827">e<tspan baseline-shift="sub" font-size="10">x</tspan> &#x2261; 0</text>
-  <text x="496" y="284" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="11" fill="#6b7280">longitudinal match</text>
+  <text x="496" y="268" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#111827">e<tspan baseline-shift="sub" font-size="10">x</tspan> &#x2248; 0</text>
+  <text x="496" y="284" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="11" fill="#6b7280">first-order match</text>
   <line x1="560" y1="278" x2="592" y2="330" stroke="#9ca3af" stroke-width="0.9"/>
 
   <rect x="48" y="78" width="320" height="168" rx="6" fill="#fff" stroke="#e5e7eb"/>
@@ -82,6 +82,6 @@
 
   <rect x="48" y="448" width="320" height="70" rx="6" fill="#fff" stroke="#e5e7eb"/>
   <text x="64" y="472" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#374151">Exact e&#x0307;<tspan baseline-shift="sub" font-size="9">y</tspan> also has the term &#x2212;U&#x03C1; e<tspan baseline-shift="sub" font-size="9">x</tspan>.</text>
-  <text x="64" y="492" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#374151">This model sets e<tspan baseline-shift="sub" font-size="9">x</tspan> = 0, then linearizes e<tspan baseline-shift="sub" font-size="9">&#x03C8;</tspan> and v<tspan baseline-shift="sub" font-size="9">y1</tspan>/U.</text>
+  <text x="64" y="492" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#374151">It drops this O(&#x03B5;&#x00B2;) term, then linearizes e<tspan baseline-shift="sub" font-size="9">&#x03C8;</tspan> and v<tspan baseline-shift="sub" font-size="9">y1</tspan>/U.</text>
   <text x="64" y="508" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#6b7280">It is a time-parameterized small-error model.</text>
 </svg>
