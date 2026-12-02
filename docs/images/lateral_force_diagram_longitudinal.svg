@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 620" width="1180" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">Linear lateral dynamics with longitudinal hitch force: free-body diagram</title>
+  <desc id="desc">Tractor (frame 1) and semitrailer (frame 2) free-body diagrams showing the coordinate-explicit hitch force components F_h,x1, F_h,y1, F_h,x2, F_h,y2.</desc>
+  <defs>
+    <marker id="fArrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,1.5 L12,6 L0,10.5 Z" fill="#b42318"/>
+    </marker>
+    <marker id="hArrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,1.5 L12,6 L0,10.5 Z" fill="#7c3aed"/>
+    </marker>
+    <marker id="nArrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,1.5 L12,6 L0,10.5 Z" fill="#4b5563"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1180" height="620" fill="#fafbfc"/>
+  <text x="590" y="34" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="20" font-weight="600" fill="#111827">Linear lateral dynamics (with hitch longitudinal force): free-body diagram</text>
+  <text x="590" y="56" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#6b7280">Subscripts x1, y1: tractor frame {O&#x2081;; e&#x2093;&#x2081;, e&#x1D67;&#x2081;}.  Subscripts x2, y2: semitrailer frame {O&#x2082;; e&#x2093;&#x2082;, e&#x1D67;&#x2082;}.  Action-reaction: F&#x2095;&#x2082; = &#x2212;F&#x2095;&#x2081;.</text>
+
+  <!-- Tractor free body (index 1) -->
+  <text x="800" y="90" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="15" font-weight="600" fill="#1e3a5f">Tractor free body (frame 1: x&#x2081; forward, y&#x2081; left)</text>
+
+  <polygon points="1010,206 692,251 700,298 1018,253" fill="#c5d8ec" stroke="#1e3a5f" stroke-width="2"/>
+  <polygon points="1018,253 1010,206 988,196 972,256" fill="#9bb8d4" stroke="#1e3a5f" stroke-width="1.5"/>
+  <line x1="696" y1="274" x2="1014" y2="230" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="5 4" opacity="0.65"/>
+
+  <line x1="972" y1="239" x2="1006" y2="218" stroke="#111827" stroke-width="9" stroke-linecap="round"/>
+  <line x1="696" y1="276" x2="728" y2="271" stroke="#111827" stroke-width="9" stroke-linecap="round"/>
+
+  <circle cx="988" cy="227" r="4.6" fill="#111827"/>
+  <circle cx="840" cy="248" r="6" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.1"/>
+  <circle cx="711" cy="266" r="4.6" fill="#111827"/>
+  <circle cx="733" cy="263" r="6.4" fill="#fff" stroke="#b42318" stroke-width="2.2"/>
+
+  <text x="998" y="214" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">F<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <text x="848" y="240" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#1d4ed8">O<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <text x="680" y="258" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">R<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <text x="742" y="252" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#b42318">P<tspan baseline-shift="sub" font-size="10">h</tspan></text>
+
+  <!-- Tractor lateral tire forces -->
+  <line x1="988" y1="227" x2="974" y2="132" stroke="#b42318" stroke-width="2.2" marker-end="url(#fArrow)"/>
+  <text x="988" y="128" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic" fill="#b42318">F<tspan baseline-shift="sub" font-size="11">1f</tspan></text>
+
+  <line x1="711" y1="266" x2="698" y2="178" stroke="#b42318" stroke-width="2.2" marker-end="url(#fArrow)"/>
+  <text x="656" y="176" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic" fill="#b42318">F<tspan baseline-shift="sub" font-size="11">1r</tspan></text>
+
+  <!-- Hitch forces on tractor: F_h,y1 along y1 and F_h,x1 along x1 -->
+  <line x1="733" y1="263" x2="720" y2="168" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#hArrow)"/>
+  <text x="728" y="156" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic" fill="#7c3aed">F<tspan baseline-shift="sub" font-size="10">h,y1</tspan></text>
+  <line x1="733" y1="263" x2="804" y2="253" stroke="#7c3aed" stroke-width="2.0" stroke-dasharray="5 3" marker-end="url(#hArrow)"/>
+  <text x="794" y="236" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#7c3aed">F<tspan baseline-shift="sub" font-size="10">h,x1</tspan></text>
+
+  <path d="M820,220 A30,30 0 0 0 868,236" fill="none" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#nArrow)"/>
+  <text x="874" y="220" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#7c3aed">r<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+
+  <line x1="988" y1="227" x2="996" y2="318" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="840" y1="248" x2="848" y2="339" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="711" y1="266" x2="719" y2="357" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="733" y1="263" x2="741" y2="378" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="996" y1="318" x2="848" y2="339" stroke="#4b5563" stroke-width="1.1"/>
+  <line x1="848" y1="339" x2="719" y2="357" stroke="#4b5563" stroke-width="1.1"/>
+  <line x1="848" y1="360" x2="741" y2="378" stroke="#7c3aed" stroke-width="1.1"/>
+  <text x="916" y="342" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">a<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <text x="772" y="362" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">b<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <text x="780" y="388" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#7c3aed">d<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+
+  <text x="800" y="428" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#1e3a5f">m<tspan baseline-shift="sub" font-size="10">1</tspan>(v&#x0307;<tspan baseline-shift="sub" font-size="10">y1</tspan> + U r<tspan baseline-shift="sub" font-size="10">1</tspan>) = F<tspan baseline-shift="sub" font-size="10">1f</tspan> + F<tspan baseline-shift="sub" font-size="10">1r</tspan> + F<tspan baseline-shift="sub" font-size="10">h,y1</tspan></text>
+  <text x="800" y="450" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#1e3a5f">I<tspan baseline-shift="sub" font-size="10">1</tspan> r&#x0307;<tspan baseline-shift="sub" font-size="10">1</tspan> = a<tspan baseline-shift="sub" font-size="10">1</tspan> F<tspan baseline-shift="sub" font-size="10">1f</tspan> &#x2212; b<tspan baseline-shift="sub" font-size="10">1</tspan> F<tspan baseline-shift="sub" font-size="10">1r</tspan> &#x2212; d<tspan baseline-shift="sub" font-size="10">1</tspan> F<tspan baseline-shift="sub" font-size="10">h,y1</tspan></text>
+
+  <!-- Semitrailer free body (index 2) -->
+  <text x="300" y="90" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="15" font-weight="600" fill="#1b4d3e">Semitrailer free body (frame 2: x&#x2082; forward, y&#x2082; left)</text>
+
+  <polygon points="448,226 98,190 90,238 440,274" fill="#c8e0d4" stroke="#1b4d3e" stroke-width="2"/>
+  <line x1="104" y1="214" x2="444" y2="250" stroke="#1b4d3e" stroke-width="1" stroke-dasharray="5 4" opacity="0.65"/>
+  <line x1="112" y1="208" x2="146" y2="212" stroke="#111827" stroke-width="9" stroke-linecap="round"/>
+
+  <circle cx="430" cy="250" r="6.4" fill="#fff" stroke="#b42318" stroke-width="2.2"/>
+  <circle cx="280" cy="234" r="6" fill="#0f766e" stroke="#065f46" stroke-width="1.1"/>
+  <circle cx="128" cy="218" r="4.6" fill="#111827"/>
+
+  <text x="438" y="238" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#b42318">P<tspan baseline-shift="sub" font-size="10">h</tspan></text>
+  <text x="286" y="222" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#0f766e">O<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+  <text x="100" y="204" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">R<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+
+  <!-- Semitrailer lateral tire force -->
+  <line x1="128" y1="218" x2="140" y2="128" stroke="#b42318" stroke-width="2.2" marker-end="url(#fArrow)"/>
+  <text x="148" y="124" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic" fill="#b42318">F<tspan baseline-shift="sub" font-size="11">2r</tspan></text>
+
+  <!-- Hitch reaction forces on semitrailer: F_h,y2 along y2 and F_h,x2 along x2 -->
+  <line x1="430" y1="250" x2="440" y2="156" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#hArrow)"/>
+  <text x="386" y="146" font-family="Cambria, Times New Roman, serif" font-size="15" font-style="italic" fill="#7c3aed">F<tspan baseline-shift="sub" font-size="10">h,y2</tspan> &#x2248; &#x2212;F<tspan baseline-shift="sub" font-size="10">h,y1</tspan> &#x2212; F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan>&#x03C6;</text>
+  <line x1="430" y1="250" x2="504" y2="258" stroke="#7c3aed" stroke-width="2.0" stroke-dasharray="5 3" marker-end="url(#hArrow)"/>
+  <text x="486" y="280" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#7c3aed">F<tspan baseline-shift="sub" font-size="10">h,x2</tspan></text>
+
+  <path d="M260,208 A26,26 0 0 0 304,222" fill="none" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#nArrow)"/>
+  <text x="310" y="204" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic" fill="#7c3aed">r<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+
+  <line x1="430" y1="250" x2="422" y2="330" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="280" y1="234" x2="272" y2="314" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="128" y1="218" x2="120" y2="298" stroke="#9ca3af" stroke-width="0.8"/>
+  <line x1="422" y1="330" x2="272" y2="314" stroke="#4b5563" stroke-width="1.1"/>
+  <line x1="272" y1="314" x2="120" y2="298" stroke="#4b5563" stroke-width="1.1"/>
+  <text x="338" y="336" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">a<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+  <text x="186" y="320" font-family="Cambria, Times New Roman, serif" font-size="14" font-style="italic">b<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+
+  <text x="300" y="428" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#1b4d3e">m<tspan baseline-shift="sub" font-size="10">2</tspan>(v&#x0307;<tspan baseline-shift="sub" font-size="10">y2</tspan> + U r<tspan baseline-shift="sub" font-size="10">2</tspan>) = F<tspan baseline-shift="sub" font-size="10">2r</tspan> &#x2212; F<tspan baseline-shift="sub" font-size="10">h,y1</tspan> &#x2212; F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan>&#x03C6;</text>
+  <text x="300" y="450" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#1b4d3e">I<tspan baseline-shift="sub" font-size="10">2</tspan> r&#x0307;<tspan baseline-shift="sub" font-size="10">2</tspan> = &#x2212; b<tspan baseline-shift="sub" font-size="10">2</tspan> F<tspan baseline-shift="sub" font-size="10">2r</tspan> &#x2212; a<tspan baseline-shift="sub" font-size="10">2</tspan> F<tspan baseline-shift="sub" font-size="10">h,y1</tspan> &#x2212; a<tspan baseline-shift="sub" font-size="10">2</tspan> F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan>&#x03C6;</text>
+
+  <path d="M448,250 L718,262" stroke="#b42318" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="584" y="246" text-anchor="middle" font-family="Cambria, Times New Roman, serif" font-size="12" fill="#b42318">same hitch P<tspan baseline-shift="sub" font-size="9">h</tspan> (exploded)</text>
+
+  <!-- Summary legend box -->
+  <rect x="70" y="480" width="1040" height="116" rx="6" fill="#fff" stroke="#e5e7eb"/>
+  <text x="88" y="505" font-family="Cambria, Times New Roman, serif" font-size="13" font-weight="600" fill="#111827">Exact frame rotation of hitch force at P<tspan baseline-shift="sub" font-size="9">h</tspan>  (&#x03C6; = &#x03B8;<tspan baseline-shift="sub" font-size="9">1</tspan> &#x2212; &#x03B8;<tspan baseline-shift="sub" font-size="9">2</tspan>)  and the longitudinal operating point:</text>
+  <text x="88" y="530" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#374151">F<tspan baseline-shift="sub" font-size="10">h,x2</tspan> = &#x2212;F<tspan baseline-shift="sub" font-size="10">h,x1</tspan> cos &#x03C6; + F<tspan baseline-shift="sub" font-size="10">h,y1</tspan> sin &#x03C6; ,     F<tspan baseline-shift="sub" font-size="10">h,y2</tspan> = &#x2212;F<tspan baseline-shift="sub" font-size="10">h,x1</tspan> sin &#x03C6; &#x2212; F<tspan baseline-shift="sub" font-size="10">h,y1</tspan> cos &#x03C6; = &#x2212;F<tspan baseline-shift="sub" font-size="10">h,y1</tspan> &#x2212; F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan> &#x03C6; + O(&#x03B5;<tspan baseline-shift="super" font-size="9">2</tspan>)</text>
+  <text x="88" y="554" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#374151">Operating point:  F<tspan baseline-shift="sub" font-size="10">h,x1</tspan> = F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan> + O(&#x03B5;<tspan baseline-shift="super" font-size="9">2</tspan>);   F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan> &lt; 0: semitrailer pulls tractor (its resistance);   F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan> &gt; 0: semitrailer pushes tractor (e-trailer thrust)</text>
+  <text x="88" y="578" font-family="Cambria, Times New Roman, serif" font-size="13" fill="#6b7280">docs/1 and docs/2 use approximation (D45) F<tspan baseline-shift="sub" font-size="10">h,y2</tspan> &#x2248; &#x2212;F<tspan baseline-shift="sub" font-size="10">h,y1</tspan>, which drops &#x2212;F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan>&#x03C6; and is valid only when F<tspan baseline-shift="sub" font-size="10">h,x1,0</tspan> = 0 (K8a).</text>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="white"/>
+<text x="78.00" y="24" font-size="15" font-weight="bold">恒速时静态发散临界车速与铰接纵向力（仓库参数）</text>
+<line x1="78.00" y1="40.00" x2="78.00" y2="382.00" stroke="#e6e6e6"/>
+<text x="78.00" y="400.00" text-anchor="middle">-40</text>
+<line x1="149.50" y1="40.00" x2="149.50" y2="382.00" stroke="#e6e6e6"/>
+<text x="149.50" y="400.00" text-anchor="middle">-30</text>
+<line x1="221.00" y1="40.00" x2="221.00" y2="382.00" stroke="#e6e6e6"/>
+<text x="221.00" y="400.00" text-anchor="middle">-20</text>
+<line x1="292.50" y1="40.00" x2="292.50" y2="382.00" stroke="#e6e6e6"/>
+<text x="292.50" y="400.00" text-anchor="middle">-10</text>
+<line x1="364.00" y1="40.00" x2="364.00" y2="382.00" stroke="#e6e6e6"/>
+<text x="364.00" y="400.00" text-anchor="middle">0</text>
+<line x1="435.50" y1="40.00" x2="435.50" y2="382.00" stroke="#e6e6e6"/>
+<text x="435.50" y="400.00" text-anchor="middle">10</text>
+<line x1="507.00" y1="40.00" x2="507.00" y2="382.00" stroke="#e6e6e6"/>
+<text x="507.00" y="400.00" text-anchor="middle">20</text>
+<line x1="578.50" y1="40.00" x2="578.50" y2="382.00" stroke="#e6e6e6"/>
+<text x="578.50" y="400.00" text-anchor="middle">30</text>
+<line x1="650.00" y1="40.00" x2="650.00" y2="382.00" stroke="#e6e6e6"/>
+<text x="650.00" y="400.00" text-anchor="middle">40</text>
+<line x1="78.00" y1="382.00" x2="650.00" y2="382.00" stroke="#e6e6e6"/>
+<text x="70.00" y="386.00" text-anchor="end">12</text>
+<line x1="78.00" y1="313.60" x2="650.00" y2="313.60" stroke="#e6e6e6"/>
+<text x="70.00" y="317.60" text-anchor="end">14</text>
+<line x1="78.00" y1="245.20" x2="650.00" y2="245.20" stroke="#e6e6e6"/>
+<text x="70.00" y="249.20" text-anchor="end">16</text>
+<line x1="78.00" y1="176.80" x2="650.00" y2="176.80" stroke="#e6e6e6"/>
+<text x="70.00" y="180.80" text-anchor="end">18</text>
+<line x1="78.00" y1="108.40" x2="650.00" y2="108.40" stroke="#e6e6e6"/>
+<text x="70.00" y="112.40" text-anchor="end">20</text>
+<line x1="78.00" y1="40.00" x2="650.00" y2="40.00" stroke="#e6e6e6"/>
+<text x="70.00" y="44.00" text-anchor="end">22</text>
+<clipPath id="plot"><rect x="78.00" y="40.00" width="572.00" height="342.00"/></clipPath>
+<polyline points="78.00,192.19 650.00,192.19" stroke="#d62728" stroke-width="2" fill="none" stroke-dasharray="6,4" clip-path="url(#plot)"/>
+<polyline points="78.00,82.83 85.15,85.42 92.30,88.01 99.45,90.60 106.60,93.21 113.75,95.82 120.90,98.44 128.05,101.06 135.20,103.69 142.35,106.33 149.50,108.97 156.65,111.63 163.80,114.29 170.95,116.95 178.10,119.63 185.25,122.31 192.40,125.00 199.55,127.70 206.70,130.41 213.85,133.12 221.00,135.84 228.15,138.58 235.30,141.31 242.45,144.06 249.60,146.82 256.75,149.58 263.90,152.36 271.05,155.14 278.20,157.93 285.35,160.73 292.50,163.54 299.65,166.36 306.80,169.19 313.95,172.03 321.10,174.88 328.25,177.74 335.40,180.61 342.55,183.49 349.70,186.38 356.85,189.28 364.00,192.19 371.15,195.11 378.30,198.05 385.45,200.99 392.60,203.95 399.75,206.92 406.90,209.90 414.05,212.89 421.20,215.89 428.35,218.91 435.50,221.94 442.65,224.98 449.80,228.04 456.95,231.10 464.10,234.19 471.25,237.28 478.40,240.39 485.55,243.51 492.70,246.65 499.85,249.80 507.00,252.97 514.15,256.15 521.30,259.35 528.45,262.57 535.60,265.80 542.75,269.04 549.90,272.31 557.05,275.59 564.20,278.88 571.35,282.20 578.50,285.53 585.65,288.88 592.80,292.25 599.95,295.64 607.10,299.05 614.25,302.48 621.40,305.93 628.55,309.40 635.70,312.89 642.85,316.41 650.00,319.94" stroke="#1f77b4" stroke-width="2" fill="none" clip-path="url(#plot)"/>
+<circle cx="78.00" cy="82.83" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="149.50" cy="108.97" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="221.00" cy="135.84" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="292.50" cy="163.54" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="349.70" cy="186.38" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="364.00" cy="192.19" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="435.50" cy="221.94" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="507.00" cy="252.97" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="578.50" cy="285.53" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<circle cx="650.00" cy="319.94" r="4" fill="white" stroke="#222222" stroke-width="2" clip-path="url(#plot)"/>
+<rect x="78.00" y="40.00" width="572.00" height="342.00" fill="none" stroke="#444"/>
+<text x="364.00" y="426" text-anchor="middle">F_h,x1,0 [kN]（负为拉，正为推）</text>
+<text transform="translate(18,211.00) rotate(-90)" text-anchor="middle">临界车速 [m/s]</text>
+<line x1="666.00" y1="50.00" x2="694.00" y2="50.00" stroke="#d62728" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="702.00" y="54.00">原模型</text>
+<line x1="666.00" y1="70.00" x2="694.00" y2="70.00" stroke="#1f77b4" stroke-width="2"/>
+<text x="702.00" y="74.00">本文模型</text>
+<circle cx="680.00" cy="90.00" r="4" fill="white" stroke="#222222" stroke-width="2"/>
+<text x="702.00" y="94.00">精确非线性模型</text>
+</svg>
