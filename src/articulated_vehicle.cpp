@@ -42,6 +42,8 @@ std::string Parameters::validationError() const {
     requirePositive(c2r, "c2r");
     requireNonnegative(d1, "d1");
     requirePositive(vx, "vx");
+    requireNonnegative(tractorRearGroupRadius, "tractorRearGroupRadius");
+    requireNonnegative(semitrailerGroupRadius, "semitrailerGroupRadius");
     return errors.str();
 }
 
@@ -119,12 +121,18 @@ DynamicLinearModel buildDynamicModel(const Parameters& p) {
     l[0][1] =
         (-p.a1 * p.c1f + p.b1 * p.c1r) / p.vx - p.m1 * p.vx;
     l[1][0] = (-p.a1 * p.c1f + p.b1 * p.c1r) / p.vx;
+    // A multi-axle group adds sum C_j (x_j - x_c)^2 = C rho^2 to the second
+    // moment of its stiffness about the body CG, i.e. yaw damping only.
+    const double tractorGroup =
+        p.c1r * p.tractorRearGroupRadius * p.tractorRearGroupRadius;
+    const double semitrailerGroup =
+        p.c2r * p.semitrailerGroupRadius * p.semitrailerGroupRadius;
     l[1][1] =
-        -(p.a1 * p.a1 * p.c1f + p.b1 * p.b1 * p.c1r) / p.vx;
+        -(p.a1 * p.a1 * p.c1f + p.b1 * p.b1 * p.c1r + tractorGroup) / p.vx;
     l[2][2] = -p.c2r / p.vx;
     l[2][3] = p.b2 * p.c2r / p.vx - p.m2 * p.vx;
     l[3][2] = p.b2 * p.c2r / p.vx;
-    l[3][3] = -p.b2 * p.b2 * p.c2r / p.vx;
+    l[3][3] = -(p.b2 * p.b2 * p.c2r + semitrailerGroup) / p.vx;
     const Vector<4> fDelta{p.c1f, p.a1 * p.c1f, 0.0, 0.0};
 
     // g^T qDot = s^T q is the time derivative of the hitch constraint.
@@ -184,6 +192,41 @@ DynamicLinearModel buildDynamicModel(const Parameters& p) {
         model.hitchInput -=
             constraintGradient[row] * inverseMass[row] * fDelta[row] / schur;
     }
+    return model;
+}
+
+TractorLinearModel buildTractorModel(const Parameters& p) {
+    std::ostringstream errors;
+    const auto requirePositive = [&errors](double value, const char* name) {
+        if (!(value > 0.0) || !std::isfinite(value)) {
+            errors << name << " must be finite and > 0; ";
+        }
+    };
+    requirePositive(p.m1, "m1");
+    requirePositive(p.iz1, "iz1");
+    requirePositive(p.a1, "a1");
+    requirePositive(p.b1, "b1");
+    requirePositive(p.c1f, "c1f");
+    requirePositive(p.c1r, "c1r");
+    requirePositive(p.vx, "vx");
+    if (!(p.tractorRearGroupRadius >= 0.0) || !std::isfinite(p.tractorRearGroupRadius)) {
+        errors << "tractorRearGroupRadius must be finite and >= 0; ";
+    }
+    const auto error = errors.str();
+    if (!error.empty()) {
+        throw std::invalid_argument(error);
+    }
+    const double cornering = -p.a1 * p.c1f + p.b1 * p.c1r;
+    const double tractorGroup =
+        p.c1r * p.tractorRearGroupRadius * p.tractorRearGroupRadius;
+    TractorLinearModel model;
+    model.a[0][0] = -(p.c1f + p.c1r) / (p.m1 * p.vx);
+    model.a[0][1] = cornering / (p.m1 * p.vx) - p.vx;
+    model.a[1][0] = cornering / (p.iz1 * p.vx);
+    model.a[1][1] =
+        -(p.a1 * p.a1 * p.c1f + p.b1 * p.b1 * p.c1r + tractorGroup) / (p.iz1 * p.vx);
+    model.b[0] = p.c1f / p.m1;
+    model.b[1] = p.a1 * p.c1f / p.iz1;
     return model;
 }
 

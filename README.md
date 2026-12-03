@@ -12,6 +12,8 @@ Windows 下额外构建实时可视化 `truck_mpc_demo`。
 | 线性 Plant (K27) | 库 / Demo 真值 | \(z=[v_{y1},r_1,r_2,\phi]^\top\) |
 | 误差 MPC (K38) | 库 / Demo 控制 | \(x_c=[e_y,\dot e_y,e_\psi,\dot e_\psi,\phi,\dot\phi]^\top\) |
 | Delayed EKF | 库 / Demo 可选 | 10 Hz、100–400 ms 时延雷达铰接角融合 |
+| 侧偏刚度估计 | 库 / 单文件实现 | \(C_{1f},C_{1r},C_{2r}\) 的离线标定（默认：PSO 直接搜索三轴刚度；高精度选项：先验 + 稳态梯度回归 + PSO + 预测误差法 + 多步精修）与在线辨识（PSO 周期批处理优先、在线辨识器兜底）；`standalone/` 为只依赖标准库的单文件实现 |
+| 多轴组项 | 库 | `Parameters::tractorRearGroupRadius / semitrailerGroupRadius`，默认 0 即原 (K27) |
 
 ## 文档
 
@@ -22,7 +24,12 @@ Windows 下额外构建实时可视化 `truck_mpc_demo`。
 | [`docs/1_truck_model_key_formula.md`](docs/1_truck_model_key_formula.md) | 几何、K5/K27/MPC 矩阵（实现对照） |
 | [`docs/2_truck_model_derivation.md`](docs/2_truck_model_derivation.md) | 逐式推导 |
 | [`docs/3_articulation_fusion_filter.md`](docs/3_articulation_fusion_filter.md) | **Delayed EKF：两种过程模型对照推导、接口、调参、移植清单、验收** |
-| [`docs/articulated_vehicle_model_zh-CN.md`](docs/articulated_vehicle_model_zh-CN.md) | 模型长文 |
+| [`docs/4_hitch_force_free_derivation.md`](docs/4_hitch_force_free_derivation.md) | 不经铰接力的精确平面方程 (W43)–(W49) |
+| [`docs/5_cornering_stiffness_estimation.md`](docs/5_cornering_stiffness_estimation.md) | **侧偏刚度估计：原理、逐步推导、推荐方案（PSO 直接搜索三轴刚度）与工程流程、高精度流水线、21 种方案比选、在线辨识（PSO 优先的混合方案）、真值仿真验证、移植清单与全部单文件代码（附录 D–F；自含，只沿用 docs/1、docs/2 的参数定义）** |
+| [`docs/6_truck_model_longitudinal_key_formula.md`](docs/6_truck_model_longitudinal_key_formula.md) | 计入铰接纵向力 \(F_{h,x1,0}\) 的关键公式、矩阵与稳态/临界车速闭式解 |
+| [`docs/7_truck_model_longitudinal_derivation.md`](docs/7_truck_model_longitudinal_derivation.md) | 计入铰接纵向力的完整推导、适用边界、数值对比与独立校核 |
+| [`docs/10_longitudinal_model_migration.md`](docs/10_longitudinal_model_migration.md) | **从 docs/1 模型升级至 docs/6 模型的自含迁移交接规格与验收测试向量** |
+| [`docs/11_pso_online_stiffness_identification.md`](docs/11_pso_online_stiffness_identification.md) | **只做 PSO 在线辨识侧偏刚度（不考虑横坡）的自含精简迁移版：PSO 周期批处理（带挂三轴、不带挂两轴自动切换）的原理、公式、接口、配置、平路仿真结果与迁移步骤，附两个单文件头文件及其自测（附录 B–E）** |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Dear ImGui / ImPlot |
 
 把融合滤波器接到其他工作区时，以第 3 份文档为准：在**已有 EKF 类上扩充**铰接角模型与时延重传播，不要另起滤波核或另起状态维。
@@ -46,7 +53,9 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-通过后应有 `truck_model_tests` 与 `truck_mpc_demo_tests`。可执行文件一般在：
+通过后应有 7 个目标：`truck_model_tests`、`truck_standalone_identifier_tests`、`truck_standalone_pso_tests`、`truck_standalone_online_tests`、
+`truck_standalone_hybrid_tests`、`truck_stiffness_tests` 与 `truck_mpc_demo_tests`。
+不需要刚度研究工具时加 `-DTRUCK_MODEL_BUILD_STIFFNESS_STUDY=OFF`。可执行文件一般在：
 
 ```
 build\Release\truck_mpc_demo.exe
@@ -212,6 +221,106 @@ const auto& e = ekf.estimate();
 
 完整公式、门限、coasting、移植清单：[`docs/3_articulation_fusion_filter.md`](docs/3_articulation_fusion_filter.md)。
 
+### 侧偏刚度：离线标定与在线辨识
+
+只依赖量产传感器：转角、牵引车横摆角速度、侧向加速度、车速，以及只有到达时刻的雷达铰接角；
+不使用其他估计器（包括铰接角 EKF）的输出。
+
+默认的离线标定只有两步：每段数据开头的直行段给出转角、陀螺、雷达零偏；PSO 在物理范围内直接搜索
+三个整轴刚度 \(\boldsymbol\theta=[\ln C_{1f},\ln C_{1r},\ln C_{2r}]\)（再用几步 Levenberg–Marquardt 精修），适应度是 (K27) 从直行起整段开环仿真的输出误差，
+雷达按已知的平均时延（`lidarDelay`，规格值；数据包带扫描时刻时为 0）对齐，加速度计比例与零偏闭式消去。
+
+```cpp
+#include "truck_model/stiffness_direct_calibration.hpp"
+#include "truck_model/online_stiffness_adapter.hpp"
+
+// 离线：试验场分段数据（每段以 ≥ 2 s 直行开头）→ 三刚度、不确定度、加速度计比例与零偏
+truck_model::DirectCalibrationConfig cal;          // 传感器噪声按实车填写
+cal.imuLeverArm = imuAheadOfTractorCg;             // IMU 在牵引车质心前方的距离 [m]
+cal.lidarDelay = lidarMeanDelayFromSpec;           // 已知的雷达平均时延 [s]
+const auto result = truck_model::calibrateCorneringStiffnessDirect(vehicle, segments, cal);
+
+// 在线适配器（可选，从离线标定出发、每趟录入载荷；量产车的在线辨识见下文）：每个控制周期喂数据，发布值变化时重建模型
+truck_model::OnlineAdapterConfig online;
+online.gradient.yawRateBias = gyroBiasAtStandstill;  // 停车 30 s 的陀螺均值
+online.gradient.accelerometerScale = result.accelerometerScale;
+online.gradient.accelerometerBias = result.accelerometerBias;
+online.lidarDelay = result.lidarDelay;
+truck_model::OnlineCorneringStiffnessAdapter adapter(
+    vehicle, result.coordinates, result.coordinateCovariance, online);
+adapter.setVehicle(vehicleWithThisPayload);        // 每趟录入载荷
+adapter.addSample(sample);
+adapter.addLidar(packet);
+if (adapter.poll(now)) { rebuildModels(adapter.parameters()); }
+```
+
+半挂车是多轴组时要填 `semitrailerGroupRadius`（三轴等距 \(s\) 为 \(s\sqrt{2/3}\)），漏填会使 \(C_{2r}\) 偏约 +67%，
+残差却几乎不变。
+
+精度要求更高时用五级流水线 `calibrateCorneringStiffness`（`stiffness_identification.hpp`，docs/5 附录 B）：
+真值仿真的 4 组数据上三轴误差 RMS 3.66%（默认方案 4.42%），2 s 预测误差两者相当。它需要静止陀螺零偏，
+辨识用的过程噪声必须保持小量级（默认值即是，不要换成状态估计常用的大值）：
+
+```cpp
+#include "truck_model/stiffness_identification.hpp"
+
+truck_model::CalibrationConfig pipeline;
+pipeline.gradient.yawRateBias = gyroBiasAtStandstill;   // 必须
+const auto precise = truck_model::calibrateCorneringStiffness(vehicle, segments, pipeline);
+// precise.coordinates / coordinateCovariance 同样可作为在线层的起点
+```
+
+量产车上的在线辨识不需离线标定，优先用 PSO 周期批处理 `PeriodicDirectIdentifier`（`periodic_direct_identifier.hpp`，不带挂用
+`calibrateTractorStiffnessDirect`）：在车上周期性地对最近的直行起始段重跑默认方案，结果通过两道门限才发布（加速度计归一化残差
+`maximumAccelerometerResidual` ≤ 1.2，各刚度的统计 1σ `maximumRelativeStd` ≤ 1.3%；被挡下的批计入 `status().gatedBatches`）。
+它不建模横坡，所以与在线辨识器组合成混合方案（docs/5 第 9.11 节）：每个构型阶段内先发布在线辨识器的估计，PSO 发布第一个通过门限的结果后改发布 PSO 的，
+直到下一次构型切换（交接后被挡下的批不换回）。
+挂接切换场景的仿真中，平路上混合方案每段结束时的 2 s 横向预测与真值刚度相当（不带挂 0.026 m，带挂 0.025 m），优于在线辨识器单独使用（0.027–0.034 m），
+铰接角预测两者互有高低；有横坡时 PSO 的批全部被门限挡下，混合方案即在线辨识器（真值刚度的 1.0–1.5 倍）。对比见 docs/5 第 9.10 节（`truck_stiffness_schemes --online`）。
+两道门限是在这一仿真上按逐批结果选的：模型误差更大时平路的批的加速度计归一化残差也超过 1.2（docs/5 表 8-2 的试验场数据上为 1.34–1.40），
+所以要在目标车的平路数据上重新整定（docs/5 附录 E.4 第 5 步），否则 PSO 可能永远不交接，混合方案退化为在线辨识器。
+库中没有混合类：规则由调用方组合两个类实现，或用下面的单文件实现。
+
+在线辨识器 `OnlineStiffnessIdentifier`（`online_stiffness_identifier.hpp`，docs/5 第 9.1–9.9 节）从轮胎数据先验出发；
+带挂时估三轴刚度，不带挂时估 \(C_{1f},C_{1r}\)，挂接状态由整车给出，半挂车质量取总质量估计减牵引车标称质量，换挂时半挂车从先验重新开始：
+
+```cpp
+#include "truck_model/online_stiffness_identifier.hpp"
+
+truck_model::OnlineIdentifierConfig online;
+online.gradient.yawRateBias = gyroBiasAtStandstill;
+truck_model::OnlineStiffnessIdentifier identifier(vehicle, truck_model::VehicleConfiguration::semitrailer,
+                                                  online, storedMemory);  // 上次下电保存的 memory()
+// 每个控制周期：setConfiguration(挂接状态)、setTotalMass(总质量估计)、addSample、addLidar、poll
+// identifier.parameters()：当前构型的参数与刚度（不带挂时 m2 = c2r = 0）
+```
+
+不想在目标工程中引入本库时，用 `standalone/` 的单文件实现（只依赖 C++17 标准库，函数单出口、不抛异常，自测不需要真值车；源码与迁移步骤在 docs/5 附录 D–F）：
+
+| 头文件 | 类 | 内容 | 自测（CTest 目标） |
+|---|---|---|---|
+| `standalone/cornering_stiffness_identifier.hpp` | `csi::CorneringStiffnessIdentifier` | 默认离线标定（带挂三参数、不带挂两参数）与在线层的公共基础，与 `calibrateCorneringStiffnessDirect` 逐位一致（附录 D） | `truck_standalone_identifier_tests` |
+| `standalone/periodic_pso_identifier.hpp` | `csi::PeriodicPsoIdentifier` | PSO 周期批处理与结果门限，异步批处理接口，同步使用时与 `PeriodicDirectIdentifier` 一致（附录 E） | `truck_standalone_pso_tests` |
+| `standalone/online_hybrid_identifier.hpp` | `csi::HybridOnlineIdentifier` | 混合方案：PSO 优先、在线辨识器兜底（附录 E） | `truck_standalone_hybrid_tests` |
+| `standalone/online_stiffness_identifier.hpp` | `csi::OnlineStiffnessIdentifier` | 在线辨识器，异步窗口求解接口，记忆导出与导入，同步使用时与库逐位相同（附录 F） | `truck_standalone_online_tests` |
+
+在线的三个类可以把批处理与窗口求解交给控制任务之外的线程（`takeJob`/`runJob`/`handBack`/`publish`；混合方案为 `takeBatchJob`、`takeWindowJob` 等）。
+
+全部配置项、试验规程与验收见 [`docs/5_cornering_stiffness_estimation.md`](docs/5_cornering_stiffness_estimation.md)。
+
+研究工具在非线性真值车上端到端复现 docs/5 第 8、9 章（第 9.10、9.11 节除外）与附录 B.7.1–B.7.2 的数据和图（约 5 min），比选工具复现第 8.2 节与附录 C
+（实现的 16 种候选方案，约 4.3 min；`--linear` 换成线性真值，`--sensitivity` 做视界、时延、雷达噪声敏感性；
+`--direct` 只跑默认方案的变体并与流水线对照，`--direct --sensitivity` 做默认方案的雷达噪声与工况敏感性；
+`--online` 做第 9.10、9.11 节三种在线方案的对比与逐批表；
+`--ablation` 是默认关闭的实验性选项的开发用对照，结果不进 docs/5）：
+
+```powershell
+.\build-stiffness\truck_stiffness_study.exe   --out runs\stiffness_study  --figures docs\images
+.\build-stiffness\truck_stiffness_schemes.exe --out runs\scheme_benchmark --figures docs\images
+```
+
+加 `--quick` 做冒烟测试。
+
 ## 默认演示车型
 
 | 量 | 值 |
@@ -222,14 +331,19 @@ const auto& e = ekf.estimate();
 | \(C_{2r},d_1,U\) | 5.0×10⁵ N/rad，\(d_1=b_1\)，15 m/s |
 | MPC | \(\Delta t=0.05\) s，\(N=40\)，\(\lvert\delta\rvert\le 0.35\) rad |
 
+这组刚度只用于演示，不能当实车先验：\(C_{1r}\) 约为按轴荷估算值的一半，正是它造成了
+17.55 m/s 的临界车速（docs/5 第 3.5 节）。
+
 ## 源码地图
 
 ```
-include/truck_model/     对外头文件（模型、EKF、MPC、参考线、离散化）
+include/truck_model/     对外头文件（模型、EKF、MPC、参考线、离散化、刚度估计）
 src/                     对应实现
 examples/mpc_demo/       Studio：会话、雷达时延仿真、日志、ImGui
-tests/                   模型单测 + Demo/EKF 单测
-docs/                    公式、推导、融合交接
+examples/stiffness_study/ 刚度研究：非线性真值车、工况库、传感器模型、方案比选、SVG 出图
+standalone/              单文件刚度辨识：离线标定、PSO 周期批处理、混合方案、在线辨识器（只依赖标准库）与自测
+tests/                   模型单测 + Demo/EKF 单测 + 刚度估计单测
+docs/                    公式、推导、融合交接、刚度估计
 runs/                    本地导出，不入库
 ```
 

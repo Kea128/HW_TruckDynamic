@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="470" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="white"/>
+<text x="70.00" y="24" font-size="15" font-weight="bold">2 s open-loop prediction on held-out runs, mean over 4 campaigns</text>
+<line x1="70.00" y1="350.00" x2="810.00" y2="350.00" stroke="#e6e6e6"/>
+<text x="62.00" y="354.00" text-anchor="end">0</text>
+<line x1="70.00" y1="298.33" x2="810.00" y2="298.33" stroke="#e6e6e6"/>
+<text x="62.00" y="302.33" text-anchor="end">2</text>
+<line x1="70.00" y1="246.67" x2="810.00" y2="246.67" stroke="#e6e6e6"/>
+<text x="62.00" y="250.67" text-anchor="end">4</text>
+<line x1="70.00" y1="195.00" x2="810.00" y2="195.00" stroke="#e6e6e6"/>
+<text x="62.00" y="199.00" text-anchor="end">6</text>
+<line x1="70.00" y1="143.33" x2="810.00" y2="143.33" stroke="#e6e6e6"/>
+<text x="62.00" y="147.33" text-anchor="end">8</text>
+<line x1="70.00" y1="91.67" x2="810.00" y2="91.67" stroke="#e6e6e6"/>
+<text x="62.00" y="95.67" text-anchor="end">10</text>
+<line x1="70.00" y1="40.00" x2="810.00" y2="40.00" stroke="#e6e6e6"/>
+<text x="62.00" y="44.00" text-anchor="end">12</text>
+<rect x="70.00" y="40.00" width="740.00" height="310.00" fill="none" stroke="#444"/>
+<text transform="translate(18,195.00) rotate(-90)" text-anchor="middle">lateral RMS [cm] / articulation RMS [0.01 deg]</text>
+<rect x="74.35" y="97.14" width="16.02" height="252.86" fill="#9467bd"/>
+<rect x="91.76" y="125.13" width="16.02" height="224.87" fill="#8c564b"/>
+<text transform="translate(91.76,362.00) rotate(-35)" text-anchor="end">A</text>
+<rect x="117.88" y="227.33" width="16.02" height="122.67" fill="#9467bd"/>
+<rect x="135.29" y="223.91" width="16.02" height="126.09" fill="#8c564b"/>
+<text transform="translate(135.29,362.00) rotate(-35)" text-anchor="end">B</text>
+<rect x="161.41" y="283.85" width="16.02" height="66.15" fill="#9467bd"/>
+<rect x="178.82" y="40.00" width="16.02" height="310.00" fill="#8c564b"/>
+<text x="186.83" y="52.00" text-anchor="middle" font-size="10">14</text>
+<text transform="translate(178.82,362.00) rotate(-35)" text-anchor="end">ID</text>
+<rect x="204.94" y="274.57" width="16.02" height="75.43" fill="#9467bd"/>
+<rect x="222.35" y="40.00" width="16.02" height="310.00" fill="#8c564b"/>
+<text x="230.36" y="52.00" text-anchor="middle" font-size="10">37</text>
+<text transform="translate(222.35,362.00) rotate(-35)" text-anchor="end">FD</text>
+<rect x="248.47" y="234.70" width="16.02" height="115.30" fill="#9467bd"/>
+<rect x="265.88" y="140.02" width="16.02" height="209.98" fill="#8c564b"/>
+<text transform="translate(265.88,362.00) rotate(-35)" text-anchor="end">FD-low</text>
+<rect x="292.00" y="287.84" width="16.02" height="62.16" fill="#9467bd"/>
+<rect x="309.41" y="202.64" width="16.02" height="147.36" fill="#8c564b"/>
+<text transform="translate(309.41,362.00) rotate(-35)" text-anchor="end">OE-PSO</text>
+<rect x="335.53" y="287.74" width="16.02" height="62.26" fill="#9467bd"/>
+<rect x="352.94" y="233.18" width="16.02" height="116.82" fill="#8c564b"/>
+<text transform="translate(352.94,362.00) rotate(-35)" text-anchor="end">OE-PSO-LM</text>
+<rect x="379.06" y="286.82" width="16.02" height="63.18" fill="#9467bd"/>
+<rect x="396.47" y="236.65" width="16.02" height="113.35" fill="#8c564b"/>
+<text transform="translate(396.47,362.00) rotate(-35)" text-anchor="end">PEM</text>
+<rect x="422.59" y="286.80" width="16.02" height="63.20" fill="#9467bd"/>
+<rect x="440.00" y="237.13" width="16.02" height="112.87" fill="#8c564b"/>
+<text transform="translate(440.00,362.00) rotate(-35)" text-anchor="end">PEM-SS</text>
+<rect x="466.12" y="287.70" width="16.02" height="62.30" fill="#9467bd"/>
+<rect x="483.53" y="237.43" width="16.02" height="112.57" fill="#8c564b"/>
+<text transform="translate(483.53,362.00) rotate(-35)" text-anchor="end">MS</text>
+<rect x="509.65" y="287.70" width="16.02" height="62.30" fill="#9467bd"/>
+<rect x="527.06" y="237.43" width="16.02" height="112.57" fill="#8c564b"/>
+<text transform="translate(527.06,362.00) rotate(-35)" text-anchor="end">PEM+MS</text>
+<rect x="553.18" y="287.57" width="16.02" height="62.43" fill="#9467bd"/>
+<rect x="570.59" y="233.46" width="16.02" height="116.54" fill="#8c564b"/>
+<text transform="translate(570.59,362.00) rotate(-35)" text-anchor="end">EKF</text>
+<rect x="596.71" y="284.80" width="16.02" height="65.20" fill="#9467bd"/>
+<rect x="614.12" y="195.39" width="16.02" height="154.61" fill="#8c564b"/>
+<text transform="translate(614.12,362.00) rotate(-35)" text-anchor="end">PF</text>
+<rect x="640.24" y="40.00" width="16.02" height="310.00" fill="#9467bd"/>
+<text x="648.24" y="52.00" text-anchor="middle" font-size="10">18</text>
+<rect x="657.65" y="40.00" width="16.02" height="310.00" fill="#8c564b"/>
+<text x="665.66" y="52.00" text-anchor="middle" font-size="10">32</text>
+<text transform="translate(657.65,362.00) rotate(-35)" text-anchor="end">EM</text>
+<rect x="683.76" y="286.81" width="16.02" height="63.19" fill="#9467bd"/>
+<rect x="701.18" y="236.76" width="16.02" height="113.24" fill="#8c564b"/>
+<text transform="translate(701.18,362.00) rotate(-35)" text-anchor="end">MCMC</text>
+<rect x="727.29" y="287.47" width="16.02" height="62.53" fill="#9467bd"/>
+<rect x="744.71" y="233.02" width="16.02" height="116.98" fill="#8c564b"/>
+<text transform="translate(744.71,362.00) rotate(-35)" text-anchor="end">DIRECT</text>
+<rect x="770.82" y="285.35" width="16.02" height="64.65" fill="#9467bd"/>
+<rect x="788.24" y="230.73" width="16.02" height="119.27" fill="#8c564b"/>
+<text transform="translate(788.24,362.00) rotate(-35)" text-anchor="end">truth</text>
+<rect x="824.00" y="43.00" width="18" height="10" fill="#9467bd"/>
+<text x="850.00" y="53.00">lateral [cm]</text>
+<rect x="824.00" y="63.00" width="18" height="10" fill="#8c564b"/>
+<text x="850.00" y="73.00">articulation [0.01 deg]</text>
+</svg>

@@ -7,6 +7,10 @@ cmake-build-*/
 # Simulation exports. Regenerate with the Studio; see README.
 runs/
 
+# Local reference books. The AVEC 2024 proceedings PDF is over GitHub's
+# 100 MB file limit; the documents also cite each paper by DOI.
+docs/books/
+
 # Binaries and intermediates stay out of the source history.
 *.exe
 *.dll

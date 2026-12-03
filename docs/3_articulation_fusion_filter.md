@@ -1,5 +1,8 @@
 # 铰接角时延融合滤波器：技术说明与移植指南
 
+> 本文已并入原 v1 交接说明（`3_articulation_fusion_filter_origin.md`，2026-09-21），是铰接角融合的
+> 唯一有效文档。版本关系见 0.2 节，v1 的归档内容与升级清单见附录 A。
+
 ## 0. 这份文档是什么
 
 卡车只有一个激光雷达能观测铰接角 \(\phi\)，它约 10 Hz、带 100–400 ms 的可变时延；
@@ -15,8 +18,11 @@
 - 每个符号在第一次使用前都在参数表中定义，含单位与物理意义；
 - 每个公式都从上一步推出来，不跳步；
 - 两个过程模型的每个环节都并排给出，便于取舍；
-- 每一节都标注对应的代码位置（第 12 章有完整对照表）；
-- 第 15 章是分步移植清单，每步有独立验收条件。
+- 每一节都标注对应的代码位置（第 12 章有完整对照表和参考实现文件清单）；
+- 0.3 节是移植硬约束，0.4 节按移植任务给出阅读路径；
+- 第 15 章是分步移植清单，每步有独立验收条件；
+- 附录 A 归档已被取代的 v1 交接说明：设计摘要、已知错误、从 v1 升级的清单和历史仿真数据；
+- 附录 B 是单页实现规格速查，供实现时逐条对照。
 
 **几何与车辆动力学**以
 [`1_truck_model_key_formula.md`](1_truck_model_key_formula.md) 为准，
@@ -49,6 +55,64 @@
 3. 若只知道时延的大致范围而拿不到逐帧扫描戳，方案**仍然值得做**，但它做的是
    "消掉时延均值、剩下抖动"，不是精确消除（第 2.2 节）；若还能拿到帧序号或保证
    管线先进先出，就能进一步重建扫描时刻（第 18 章）。
+
+### 0.2 版本与来源
+
+本文合并了两份文档，以当前代码为准：
+
+| 文档 | 描述的实现 | 现状 |
+|---|---|---|
+| 原 `3_articulation_fusion_filter_origin.md`《重卡铰接角多速率时延融合（Delayed EKF）交接说明》，2026-09-21 | v1（2.8.0）：3 状态 \([\phi,b_{r2},b_\phi]\)、最近帧对齐、逐拍方差式 \(Q\)、0.4 s 历史窗 | 已删除。仍然成立的内容按附录 A.5 的去向表并入本文；v1 的设计、已知错误、升级清单与历史数据见附录 A |
+| 本文（2.9.3 起） | 当前代码：运动学 2 状态 / 动力学 3 状态、扫描戳处精确切分、连续 PSD + Van Loan、8 个结局码 | 有效 |
+
+v1 交接说明当时自称"冻结"，并要求其他工作区以它为基准开发；但它含有已知的推导符号错误
+和可观性问题（附录 A.2），从 2.9.1 起就不再随发布包分发。**若目标仓已按 v1 实现，按
+附录 A.3 升级，不要回头参照 v1 原文。**
+
+融合相关的版本演进（细节见 `RELEASE_NOTES.md` 与附录 A.2）：
+
+| 版本 | 日期 | 融合相关的变化 |
+|---|---|---|
+| 2.8.0 | 2026-09-21 | v1 交接说明；要求在目标仓已有的 EKF 类上扩充，不另起卡尔曼核 |
+| 2.9.0 | 2026-09-22 | 连续 PSD 噪声 + Van Loan；扫描戳处精确切分；可选动力学模型 (K27r)；去掉 \(b_\phi\) 状态；扫描戳单调前提 + `outOfOrder` / `duplicate` 拒绝（中间一版的事件重放外壳已撤回）；开环与链路健康拆成两个量；demo 三个开关；重写文档，修正 v1 的 (K5) 投影推导 |
+| 2.9.1–2.9.2 | 2026-09-23 | 区分情况 A/B；历史窗改为两个控制周期余量；坏雷达包返回 `nonFinite`；`predict` 检查转角有限；纠正 \(\ell_h\) 的符号说明、\(b_{r2}\) 含两轴侧偏、\(I_2\) 项、立方律与对角 \(Q_d\) 的说法 |
+| 2.9.3 | 2026-09-24 | \(b_{r2}\) 与 \(r_2\) 反号；延迟融合与准时融合逐位等价（9.8 节）所需的全部实现改动；第 18 章情况 B |
+| 工作区（未发布，拟 2.10.0） | 2026-11 | `Parameters` 新增多轴组半径（默认 0，EKF 行为逐位不变，见 6.3 节末）；5.1 节 \(F_H\) 的定义措辞；并入 v1 交接说明 |
+
+### 0.3 移植硬约束（先读）
+
+下面七条，违反任何一条都会让方案失效或静默出错。移植时逐条核对：
+
+1. **在目标仓已有的 EKF 类上扩充，不另起卡尔曼核。** 已有的预测、更新、协方差递推
+   （以及 Joseph 形式、马氏门限、对称化，若已有）一律沿用。本仓库的 `DelayedEkf<Model>`
+   与 `ArticulationEstimator` 是算法对照，不是要拷贝的类层次。只新增三样东西：过程模型
+   插件、时延外壳（帧缓冲、回退、切分、重推）、输出接线。分层与最小扩展见第 15 章
+   步骤 3。只有目标仓根本没有 EKF 时，才整体移植 `delayed_ekf.hpp`。
+2. **交给 `update()` 的时间戳是扫描时刻，不是到达时刻。** 情况 A 直接用报文里的扫描戳，
+   前提是感知与车端时间同步；情况 B 按第 18 章合成或重建，并把定时不确定性计入 \(R\)
+   （1.2、2.2 节）。
+3. **历史窗按集成层的时序配置，并在配置层校验。** 固定控制网格上
+   `historyHorizon` \(\ge\tau_{\text{可见,max}}+2\Delta t_{\text{ctrl}}\)，一般形式见 9.6 节。
+   库不查这条，必须由目标仓的配置层拒绝不满足的配置。v1 只要求"严格大于最大时延"，
+   余量少一个周期（附录 A.2 第 5 条）。
+4. **\(R\) 与实际量测误差同量级。** 情况 A 取雷达噪声方差；情况 B 用 (F22)。v1 曾在
+   3°–4° 雷达噪声下用 1° 的 \(R\)，约一半量测被门限丢掉（附录 A.4）。
+5. **估计值只替换控制器的铰接通道** \(x_c[4],x_c[5]\)；底盘/Plant 积分不用估计值。先在
+   "滤波器运行、控制器不用"的配置下验收精度，再切入回路（第 13 章开关 b、14.2 节）。
+6. **扫描戳必须单调，而且要校验**（9.1 节）。同一服务拍先 `predict` 后 `update`；IMU 回调
+   与雷达回调串行化到同一执行器（2.4 节、第 12 章）。
+7. **\(\dot\phi\) 是模型输出，不是观测量**（7.3 节）；\(r_1\) 用 IMU 实测，不用自行车公式
+   \((U/L_1)\tan\delta\) 代替（5.4 节）。
+
+### 0.4 按移植任务的阅读路径
+
+| 你的任务 | 读法 |
+|---|---|
+| 目标仓还没有铰接角融合，首次移植 | 第 2 章 → 第 15 章逐步做（每步回查第 5、7、8、9、11 章与附录 B）→ 第 16 章验收 |
+| 目标仓已按 v1 交接说明实现（3 状态、最近帧对齐） | 附录 A.2–A.3 → 第 15 章步骤 3–6 的验收 → 16.1 节回归 |
+| 只有到达时刻、没有逐帧扫描戳（情况 B） | 1.2、2.2、9.6–9.7 节 → 第 18 章（18.9 节决策树、18.13 节结论） |
+| 调参或排查现场数据 | 第 11 章 → 13.3 节复盘顺序 → 第 10 章健康字段 → 5.5.1 节 \(b_{r2}\) 判据 |
+| 只要一页纸的实现规格 | 附录 B；参考实现文件见第 12 章开头 |
 
 ---
 
@@ -346,10 +410,9 @@ on_scan(payload):
 \]
 
 落在后轴上时 \(\ell_h=0\)。本仓库默认 \(d_1=b_1\)，即 \(\ell_h=0\)。
-此约定与 [docs/2](2_truck_model_derivation.md) (D16)
+此约定与 [docs/1](1_truck_model_key_formula.md) §1.2（\(d_1<b_1\) 时 \(P_h\) 在 \(R_1\) 前方）及 [docs/2](2_truck_model_derivation.md) (D16)
 （\(\boldsymbol p_{P_h}=\boldsymbol p_{R_1}+(b_1-d_1)\boldsymbol e_{x1}\)；
-(D7) 只定义 \(L_1,L_2\)）、[中文模型长文](articulated_vehicle_model_zh-CN.md) §2.2 一致
-（该文 §2.4 的数值例取 \(d_1=1.8<b_1=2.5\)，得 \(\ell_h=0.7\) m，铰接点在后轴前方）。
+(D7) 只定义 \(L_1,L_2\)）一致（例如 `test_articulated_vehicle.cpp` 取 \(d_1=1.8<b_1=2.5\)，得 \(\ell_h=0.7\) m，铰接点在后轴前方）。
 
 ### 3.2 运动学量
 
@@ -449,7 +512,7 @@ on_scan(payload):
 | \(\alpha_{2r}\) | 挂车轴侧偏角 | rad | (F6) |
 | \(C_{1r},C_{2r}\) | 卡车后轴、挂车轴侧偏刚度 | N/rad | (F6a) |
 | \(F_{1r},F_{2r}\) | 卡车后轴、挂车轴侧向力 | N | (F6a) |
-| \(F_H\) | 铰接横向力（docs/1 (K8) 记作 \(H\)；本文 \(H\) 专指量测雅可比） | N | 5.5 |
+| \(F_H\) | 铰接横向力，即 docs/1 (K8) 中沿 \(y_1\) 轴的分量 \(F_{h,y1}\)（本文 \(H\) 专指量测雅可比） | N | 5.5 |
 | \(k_{\beta,\text{full}}\) | 稳态比值 \(b_{r2}/r_2\) | — | (F6c) |
 | \(k_\beta\) | \(\alpha_{1r}\equiv0\) 简化下的稳态比值，即 (F6c) 第一项 | — | (F6c) |
 | \(\lambda,\ \tau_b=1/\lambda\) | 简化模型 (F7) 的极点与时间常数 | 1/s，s | (F7) |
@@ -1158,6 +1221,12 @@ inputSteering_    = {plant.b[0],    plant.b[2],    0.0}
 其中 \(-1\) 乘状态 \(r_2\)（`continuous_[2][1]`），\(+1\) 乘输入 \(r_1\)
 （`inputYawRate_[2]`）。这一行把"铰接角速度"这个**约束关系**写进了过程模型 ——
 注意这与"把 \(\dot\phi\) 当成观测量"是完全不同的两件事，见第 7.3 节。
+
+**多轴组（工作区未发布的改动）。** (F12) 的系数取自 `buildDynamicModel()`。`Parameters`
+新增的 `tractorRearGroupRadius`、`semitrailerGroupRadius` 非零时，它给对应车体加一个纯偏航
+阻尼项（docs/5 第 3.4 节），动力学过程模型随之改变；两者默认 0，此时与单轴 (K27) 逐位相同。
+运动学模型不受影响。实车是多轴半挂车而又要用动力学模型时，应按实车填写这两个半径：
+docs/5 第 3.4 节给出，不计入时本车的稳态铰接角梯度偏差约 40%。
 
 ### 6.4 可观性
 
@@ -2218,7 +2287,8 @@ elif est.linkStalled:
 - `consecutiveRejectLimit` \(\ge1\)；`coastingProcessNoiseScale` 有限且 \(\ge1\)；
   `maximumFrames` \(\ge2\)；
 - 车辆参数 `Parameters::validationError()`：`m1`、`iz1`、`a1`、`b1`、`c1f`、`c1r`、
-  `m2`、`iz2`、`a2`、`b2`、`c2r`、`vx` 有限且严格为正，`d1` 有限且非负。**即使选运动学
+  `m2`、`iz2`、`a2`、`b2`、`c2r`、`vx` 有限且严格为正，`d1` 有限且非负；工作区新增的
+  `tractorRearGroupRadius`、`semitrailerGroupRadius` 有限且非负（6.3 节末）。**即使选运动学
   模型也照样校验**（第 4 章）。
 
 库**不**校验 `historyHorizon` 与雷达时延、控制周期的关系（9.6 节），也不校验
@@ -2234,6 +2304,19 @@ Demo 中 `ekfMeasurementFollowsLidar` 开关负责跟随传感器噪声那一部
 ---
 
 ## 12. 公式与代码对照表
+
+参考实现文件（只作算法对照；目标仓已有 EKF 时不要整文件拷贝，见 0.3 节第 1 条）：
+
+| 角色 | 路径 |
+|---|---|
+| 时延外壳模板：帧缓冲、前置校验、切分、门限、Joseph、重推、8 个结局码 | `include/truck_model/delayed_ekf.hpp` |
+| 门面、两个过程模型、配置与估计结构 | `include/truck_model/articulation_estimator.hpp`、`src/articulation_estimator.cpp` |
+| 矩阵指数与 Van Loan 离散 | `include/truck_model/matrix_exponential.hpp` |
+| 车辆参数、(K27) 矩阵 `buildDynamicModel()` | `include/truck_model/articulated_vehicle.hpp`、`src/articulated_vehicle.cpp` |
+| Demo 雷达仿真与接线（13.2 节） | `examples/mpc_demo/demo_session.cpp`、`examples/mpc_demo/demo_settings.hpp` |
+| 运行记录（13.3 节） | `examples/mpc_demo/session_log.cpp` |
+| 回归测试（16.1 节） | `tests/test_articulated_vehicle.cpp`、`tests/test_mpc_demo.cpp` |
+| 数值复现工具，不在 CMake 构建里 | `tools/fusion_probe.cpp`、`tools/window_check.cpp`、`tools/q00_check.cpp`、`tools/case_b_probe.cpp`、`tools/readme_example.cpp` |
 
 | 公式 | 含义 | 代码位置 |
 |---|---|---|
@@ -2400,6 +2483,105 @@ b 和 c 都依赖 a（配置校验会拒绝单独打开）。
    \(\hat r_2=r_{2,\text{kin}}+\hat b_{r2}\) 的列间恒等式不成立。开关 c 关闭时
    `shadow_*` 列镜像主滤波器。
 
+### 13.2 Demo 如何模拟雷达（实车接线对照）
+
+开关 a 打开时，每个控制拍 `DemoSession::updateMeasuredErrorState()` 按下面顺序执行：
+
+1. 用 Plant 真值填控制器的铰接通道：`state[4]` \(=\phi\)、`state[5]` \(=r_1-r_2\)。
+2. `sensedInputs()`：\(r_1\)、\(U\) 取 Plant 值，再按 `inputYawRateNoiseStd`、`inputSpeedNoiseStd`
+   叠加高斯噪声（默认 0，即不加噪）；车速钳到不低于 0.1 m/s；\(\delta\) 取当前转角命令。
+3. 主滤波器（开关 c 打开时还有对照滤波器）`predict(inputs)`。
+4. `captureDelayedLidar()`：距上次扫描不少于 `lidarPeriod` 时生成一包
+
+   \[
+   z=\phi_{\text{plant}}(t_s)+\sigma_{\text{lidar}}\,n,\quad n\sim\mathcal N(0,1),\qquad
+   \tau\sim U[\tau_{\min},\tau_{\max}],
+   \]
+
+   `stamp` \(=t_s\)（本拍时刻，即精确扫描时刻），`deliverTime` \(=t_s+\tau\)，放入待投递队列。
+5. `deliverDueLidar()`：把 `deliverTime` \(\le t\) 的包按 `deliverTime` 从早到晚逐个送进
+   `updateLidar`，即按**到达顺序**而不是扫描顺序；主、对照滤波器收到同一个量测对象。
+6. 读两个滤波器的 `estimate()`。
+7. 开关 b 打开时用 \(\hat\phi,\hat{\dot\phi}\) 覆盖 `state[4]`、`state[5]`。
+
+开关 a 关闭时只做第 1 步，日志里的估计列按 13.1 节第 7 条填写。Plant 的 `physicalState`
+始终按 (K27) 积分，与估计无关。
+
+| 项 | 字段 | 默认 | 配置校验 |
+|---|---|---|---|
+| 扫描周期 | `lidarPeriod` | 0.1 s | \((0,1]\) s |
+| 时延范围 | `lidarDelayMin`、`lidarDelayMax` | 0.1 s、0.3 s | 下限 \(\ge0\)；上限 \(\ge\) 下限且 \(\le0.5\) s；上限 \(+\,2\times\)`mpc.sampleTime` \(\le\) `historyHorizon` |
+| 雷达噪声 | `lidarNoiseStd` | 0.5°（0.008727 rad） | \([0,0.2]\) rad |
+| 雷达随机种子 | `lidarRandomSeed` | 1（填 0 按 1） | — |
+| 输入噪声 | `inputYawRateNoiseStd`、`inputSpeedNoiseStd` | 0、0 | \([0,0.5]\) rad/s、\([0,5]\) m/s |
+| 输入随机种子 | `inputRandomSeed` | 7（填 0 按 7） | — |
+| \(R\) 跟随雷达 | `ekfMeasurementFollowsLidar` | 开 | \(R=\max(\sigma_{\text{lidar}},0.25°)^2\)，覆盖手设值 |
+
+随机数是 32 位线性同余（乘数 1664525、增量 1013904223，取高 24 位作 \([0,1)\) 均匀数）加
+Box–Muller，雷达与输入各用一条序列，种子相同则逐位可复现。扫描戳落在 50 ms 控制网格上，
+投递发生在 \(t_s+\tau\) 之后的第一个控制拍，所以日志里的 `lidar_delay`（处理时刻减扫描戳）
+是 50 ms 的整数倍，比抽到的 \(\tau\) 大 0–50 ms。
+
+**实车替换第 2–5 步：**
+
+- 第 2–3 步：用车端 IMU 的 \(r_1\)、车速 \(U\)、转角 \(\delta\)（rad/s、m/s、rad）在控制拍调 `predict`；
+- 第 4–5 步：感知回调把**扫描时刻**与铰接角（rad）送进 `updateLidar`，情况 B 按第 18 章处理
+  时间戳；不要把到达时刻当 `stamp`；
+- 保持同拍先 `predict` 后 `updateLidar`，两个回调串行化（第 12 章生命周期契约）；
+- 实车管线若可能乱序，在集成层按扫描戳排序缓冲后再送入（9.1 节、9.8 节末）。
+
+### 13.3 运行记录与复盘
+
+面板"导出本次记录"，或运行进入 `finished` / `faulted` 时自动导出，写到工作目录下的
+`runs/YYYYMMDD_HHMMSS/`：
+
+| 文件 | 内容 |
+|---|---|
+| `settings.txt` | 车辆参数、MPC 权重、雷达与输入噪声、三个开关与对照模型、全部 `ekf.*` 配置、当时的 \(A_d,B_d\)。`ekf.measurementVariance` 是生效值：\(R\) 跟随雷达时已被覆盖 |
+| `timeseries.csv` | 每个控制拍一行（默认 20 Hz）。内存里最多保留 20000 拍，超过后一次丢掉最老的 2000 拍，所以长时间运行的导出不含开头 |
+| `mpc_horizon.csv` | 每拍预测域内各步的 \(x_c(k)\) |
+| `path.csv` | 参考线采样 |
+| `README.txt` | 列说明摘要 |
+
+`timeseries.csv` 中与融合有关的列：
+
+| 组 | 列 | 说明 |
+|---|---|---|
+| 控制器反馈 | `ctrl_phi`、`ctrl_phi_dot` | `state[4]`、`state[5]`：开关 b 开时是估计值，关时是 Plant 值 |
+| | `ctrl_phi_in`、`ctrl_phi_dot_in` | 实际送进 MPC 的状态（铰接角跟踪实验会另行重建隔离状态） |
+| Plant 真值 | `plant_vy1`、`plant_r1`、`plant_r2`、`plant_vy2`、`plant_phi`、`plant_phi_dot` | (K27) 积分结果 |
+| 主滤波器 | `ekf_phi`、`ekf_phi_dot`、`ekf_r2`、`ekf_r2_kin`、`ekf_b_r2`、`ekf_vy1`、`ekf_truck_yaw_residual` | 第 12 章 `ArticulationEstimate` 的对应字段；`ekf_b_r2`、`ekf_P_br2`、`ekf_K_br2` 的含义随模型而变（5.5.2 节） |
+| | `ekf_P_phi`、`ekf_P_br2`、`ekf_innovation`、`ekf_S`、`ekf_mahalanobis`、`ekf_K_phi`、`ekf_K_br2` | 协方差与最近一次量测的诊断，生命周期见第 12 章末 |
+| | `ekf_history_size`、`ekf_replayed`、`ekf_aligned_stamp`、`ekf_last_accepted_stamp` | 帧数、最近一次更新重推的帧数、更新落点、最近一次接受的落点 |
+| | `ekf_information_age`、`ekf_arrival_gap`、`ekf_consecutive_rejects`、`ekf_coasting`、`ekf_link_stalled`、`ekf_has_accepted` | 第 10 章 |
+| | `ekf_accepted`、`ekf_gated`、`ekf_outcome` | 本拍**最后一包**的结局；本拍没有包时 `ekf_outcome` 为 `notInitialized`（第 12 章末） |
+| 对照滤波器 | `shadow_phi`、`shadow_phi_dot`、`shadow_r2`、`shadow_b_r2`、`shadow_P_phi` | 开关 c 关闭时镜像主滤波器 |
+| 实际输入 | `sensed_r1`、`sensed_speed` | 喂给滤波器的 \(r_1\)、\(U\)，开输入噪声时含噪 |
+| 雷达包 | `lidar_z`、`lidar_stamp`、`lidar_delay`、`lidar_queue` | 最近送达一包的量测、扫描戳、处理时刻减扫描戳；待投递队列长度 |
+| | `lidar_delivered`、`lidar_accepted`、`lidar_gated` | 本拍最后一包的布尔量 |
+| | `lidar_delivered_count`、`lidar_accepted_count`、`lidar_gated_count`、`lidar_dropped_count` | 本拍逐包计数。一拍可能处理多包，接受率要用这几列算。`dropped` 指送达但既未接受也未被门限拒绝，即 `outOfOrder`、`staleBeyondWindow`、`aheadOfInputs`、`duplicate` 或 `nonFinite` |
+
+**复盘顺序：**
+
+1. **时延与落点。** `lidar_delay` 的分布是否覆盖预期范围；对被接受或被门限拒绝的包，
+   `ekf_aligned_stamp` 应等于 `lidar_stamp`（默认精确切分模式下相差不超过 \(10^{-9}\) s）。
+2. **结局分布。** 用 `*_count` 列算接受率、门限拒绝率与丢弃率，丢弃原因看同行
+   `ekf_outcome`（只反映本拍最后一包）。`staleBeyondWindow` 多说明历史窗不够（9.6 节）；
+   `outOfOrder` 多说明管线乱序（9.1 节；demo 按到达顺序投递，约 13% 属预期，13.1 节）。
+3. **一致性。** 被接受时 `ekf_mahalanobis` 的均值应为 \(O(1)\)，超过 9 的比例按 0.27% 预期
+   （7.2 节）；长期偏大先查 \(R\) 是否与实际误差对齐。
+4. **精度。** `ekf_phi` 对 `plant_phi`、`ekf_phi_dot` 对 `plant_phi_dot`：RMSE、互相关滞后、
+   幅值比 \(\operatorname{rms}(\hat\phi)/\operatorname{rms}(\phi_{\text{plant}})\)。\(\dot\phi\) 是一等指标，不能省。
+5. **时延补偿确实在起作用。** 原始 `lidar_z` 对当前 `plant_phi`（只在有包送达的行上统计，
+   14.3 节口径）应明显差于 EKF。
+6. **过程模型误差。** `plant_r2` 对 `ekf_r2`、`ekf_r2_kin`；`ekf_b_r2` 对 \(k_{\beta,\text{full}}(U)\,r_2\)
+   的预测（5.5.1 节）；`ekf_r2 = ekf_r2_kin + ekf_b_r2` 可作日志自检（开关 a 关闭时不成立，
+   13.1 节第 7 条）。
+7. **健康。** `ekf_information_age` 的峰值离 `lostTimeout` 多远，`ekf_coasting`、`ekf_link_stalled`
+   是否误亮，`ekf_consecutive_rejects` 的最大值（第 10 章）。
+8. **接线自检。** 开关 c 打开且两个滤波器选同一模型时，`shadow_*` 与 `ekf_*` 应逐位一致
+   （第 13 章）。
+
 ---
 
 ## 14. 实测数据
@@ -2524,6 +2706,8 @@ g++ -std=c++17 -O2 -I include -I examples/mpc_demo tools/fusion_probe.cpp src/*.
       事件重放按最大候选年龄算，通常是 \(\tau_{\max}\)，见 (F39)。据此设
       `historyHorizon`（9.6 节），并确认 `maximumFrames` 不先绑定。
 - [ ] 确认**没有**任何传感器测 \(\dot\phi\)（若有，见 7.3.1）。
+- [ ] 目标仓是否已按 v1 交接说明实现过（3 状态 \([\phi,b_{r2},b_\phi]\)、最近帧对齐）？若是，
+      按附录 A.3 逐项升级，不要在旁边再写一套。
 
 ### 步骤 2：选过程模型
 
@@ -2532,17 +2716,81 @@ g++ -std=c++17 -O2 -I include -I examples/mpc_demo tools/fusion_probe.cpp src/*.
 
 ### 步骤 3：接上已有 EKF 核
 
-目标仓若已有 EKF 类，**在它上面扩充**，不要另起卡尔曼核。需要的能力：
+**这是 0.3 节第 1 条硬约束：目标仓已有 EKF 类时，在它上面扩充，禁止再拷贝或重写一套
+卡尔曼核。** 本仓库的 `DelayedEkf<Model>` 与 `ArticulationEstimator` 只用来说明算法：
+\(f,F,Q_d,h,H,R\)、门限、历史重推怎样调用已有的 `predict` / `update`。只有目标仓根本没有
+EKF 时，才整体移植 `delayed_ekf.hpp`。
 
-| 能力 | 若缺失 |
+目标仓的 EKF 类通常已经具备（名称以目标仓为准）
+
+\[
+x\leftarrow f(x,u),\quad
+P\leftarrow FPF^\top+Q_d,\quad
+y=z-h(x),\quad
+S=HPH^\top+R,\quad
+K=PH^\top S^{-1},\quad
+x\leftarrow x+Ky,\quad
+P\leftarrow(I-KH)P(I-KH)^\top+KRK^\top,
+\]
+
+以及初始化 \(x,P\)、可选的 \(\chi^2\) 门限。这些一律沿用，不在铰接角模块里重写。
+本方案要加的是三层，全部架在已有类外面，或作为它的模型插件 / 子类：
+
+```mermaid
+flowchart TB
+    subgraph existing [已有 EKF 核 不复制]
+        pred["predict: f, F, Q_d"]
+        upd["update: h, H, R, 门限, Joseph"]
+    end
+    subgraph added [本次新增]
+        model["过程模型插件: K5 或 K27r"]
+        frames["帧缓冲: time, inputs, state, covariance"]
+        shell["时延外壳: 校验, 定位切分, 重推"]
+    end
+    imu["r1, U, delta"] --> model
+    model --> pred
+    pred --> frames
+    lidar["z 与扫描戳 t_s"] --> shell
+    frames --> shell
+    shell --> upd
+    upd --> shell
+    shell --> frames
+    frames --> mpcOut["phi, phiDot 写入控制器铰接通道"]
+```
+
+| 层 | 做什么 | 不要做什么 |
+|---|---|---|
+| 已有 EKF 核 | 一步预测、量测更新、\(P\) 递推、已有的门限与对称化 | 为铰接角再写一遍 \(K,S,P\) |
+| 过程模型插件 | 运动学 \(x=[\phi,b_{r2}]\)（动力学 \([v_{y1},r_2,\phi]\)）；均值、\(F\)、\(Q_c\to Q_d\)（第 5、6、8 章）；\(h=\phi\)，\(H=[1,0]\)（动力学 \([0,0,1]\)）；\(\phi\) 与新息 wrap | 把 \(r_1\) 当成要估计的状态（动力学模型里它是输入）；加 \(b_\phi\) 状态（7.4 节）；把 \(\dot\phi\) 写进 \(H\)（7.3 节） |
+| 时延外壳 | 帧缓冲；前置校验与 8 个结局码；在扫描戳处切出临时帧，用已有 `update` 判门限并更新，接受后插入，再用缓存输入顺序 `predict` 到当前（9.2–9.6 节） | 把迟到 \(z\) 当当前量测直接 `update`；用最新输入外推；另写一套平滑器 |
+
+已有 EKF 缺的能力只做**最小扩展**，优先加在基类，供其它滤波共用：
+
+| 缺口 | 扩法 |
 |---|---|
-| 读写完整 \(x,P\) | 增加 `snapshot()` / `restore(x,P)`，历史回退要用 |
-| 每步传入不同 \(Q_d\) | 预测接口允许本步传 \(Q\) |
-| 角度残差 wrap | 在本量测的残差回调里 wrap，不要改其它滤波 |
-| 状态维可配 | 设为 \(n=2\)（动力学为 3） |
+| 不能读写完整 \(x,P\) | 增加 `snapshot()` / `restore(x,P)` 或等价的 clone，历史回退与临时切分帧要用 |
+| \(Q_d\) 每步不同 | 预测接口允许本步传入 \(Q_d\)：它随 \(\Delta t\)、车速与开环倍率 \(\eta\) 变化 |
+| 只能在主状态上更新 | 允许对快照副本算 \(y,S,d\) 并更新；副本被门限拒绝就丢弃，历史不变（9.5 节） |
+| 角度新息不 wrap | 在本量测的残差回调里 `wrap(z-h)`，不要改其它滤波的残差 |
+| 只有 \(P\leftarrow(I-KH)P\) | 优先在基类加 Joseph 形式 (F15)；暂时不能改就沿用平台更新，但 9.8 节的等价性对照要用同一实现 |
+| 传播或更新后不对称化 | 外壳在每次传播、Joseph 更新后做 \(P\leftarrow\tfrac12(P+P^\top)\)（9.2 节） |
+| 已有马氏门限 | 沿用，阈值对齐 `mahalanobisGate` \(=9\)（一维 \(d=y^2/S\)），\(d\) 为 NaN 也判拒绝 |
+| \(S\le0\) 或非有限 | 视为 \(P\) 已损坏，抛异常；坏雷达包（stamp 或 \(z\) 非有限）则返回 `nonFinite`，不抛异常 |
+| 状态维写死 | 用已有模板或配置把本实例设为 \(n=2,\ m=1\)（动力学 \(n=3\)），不新开滤波库 |
 
 **快照必须覆盖该核的全部内部统计状态**，不只是 \(x,P\)。若平台用平方根因子或
 自适应统计，仅存 \(x,P\) 无法完整恢复。
+
+对照代码到已有 EKF 的映射（便于读本仓库，**不要整文件粘贴成第二个 EKF**）：
+
+| 对照函数 | 落到已有 EKF |
+|---|---|
+| `KinematicArticulationModel::propagate()`、`DynamicArticulationModel::propagate()`：均值、\(F\)、\(Q_d\)、\(P\leftarrow FPF^\top+Q_d\) | `predict` + 本模型的 \(f,F,Q_d\) |
+| `DelayedEkf::applyMeasurement()`：\(y,S,d\)、门限、\(K\)、Joseph、对称化 | `update`（含门限） |
+| `DelayedEkf::predict()`、`trim()`、`enforceFrameLimit()` | 外壳：时间校验 → 已有 `predict`（传入本步 \(Q_d\)）→ 压入新帧 → 裁剪 |
+| `DelayedEkf::update()`、`locateTarget()`、`splitFrame()`、`repropagateFrom()` | 外壳：前置校验 → 定位；需要切分时 `restore` 到左邻帧再 `predict` 到 \(t_s\) → `update` → 接受则插帧，并从该帧起逐帧 `predict` 到当前 |
+| `DelayedEkf::openLoop()`、`noiseScale()` | 外壳在每段传播的左端点算 \(\eta\)，作为本步 \(Q_d\) 的参数 |
+| `kinematicTrailerYawRate()`、`scheduledModelSpeed()`、`discretizeVanLoan()` | 模型插件（或基类工具）里的纯函数 |
 
 **验收**：snapshot → 若干步 predict → restore → 重放，得到逐位相同的结果。
 
@@ -2618,6 +2866,9 @@ g++ -std=c++17 -O2 -I include -I examples/mpc_demo tools/fusion_probe.cpp src/*.
 
 ### 不要做的事
 
+- 目标仓已有 EKF 时，不要把 `delayed_ekf.hpp` 或 `articulation_estimator.cpp` 整文件拷进去
+  当第二套卡尔曼核（步骤 3）；
+- 不要照搬 v1 交接说明的 3 状态模型、中间推导、逐拍方差式 \(Q\) 或 0.4 s 历史窗（附录 A.2）；
 - 不要忽略时延，把迟到 \(z\) 当当前量测（2.1 节）；
 - 不要把到达时刻当成 `stamp` 直接送进 `update`；
 - 不要把 \(\dot\phi\) 建成观测量（7.3 节）；
@@ -2713,6 +2964,11 @@ g++ -std=c++17 -O2 -I include -I examples/mpc_demo tools/fusion_probe.cpp src/*.
 | 统计 | 多随机种子配对实验；有真值时检查 NEES 与覆盖率 |
 
 真值来源：开发阶段临时加装铰接编码器、挂车 IMU 或光学基准；量产车不需要。
+
+**什么时候才需要改方案。** 只有两种情况：新数据证明在最大时延下 \(\phi\) RMSE 仍显著大于
+雷达噪声；或产品改为直接 \(\phi\) 伺服，而不能接受运动学模型的幅值偏差（14.2 节 est/plant
+为 0.866；v1 实测 0.74，附录 A.4）。这时先按上表评估动力学模型或改进过程模型（5.6 节、
+第 6 章），不要推翻历史重推结构，更不要为此重写已有 EKF 核。
 
 ---
 
@@ -4089,3 +4345,216 @@ B4ML 按所选候选计的戳误差随模型而变，见结论 5。
 【严格】在没有额外定时信息、也没有足够动态激励时，任何算法都不能从单个
 \(\phi\) 量测中同时恢复车辆状态和真实逐帧扫描时刻。情况 B 的正确目标是量化并管理
 不可消除的不确定性，而不是把合成戳称为“精确时延补偿”。
+
+---
+
+## 附录 A：v1 交接说明（原 `_origin` 文件）归档
+
+原文件 `docs/3_articulation_fusion_filter_origin.md` 是 2.8.0 的交接说明，已从工作区删除，
+全文可用 `git show 48829f7:docs/3_articulation_fusion_filter_origin.md` 取回。本附录保留它
+对移植仍有用的部分：v1 的设计（A.1）、已被纠正的结论（A.2）、从 v1 升级到当前版本的
+清单（A.3）、v1 的仿真记录（A.4），以及原文各节在本文中的去向（A.5）。
+
+### A.1 v1 的设计摘要
+
+| 项 | v1 |
+|---|---|
+| 状态 | \(x=[\phi,\,b_{r2},\,b_\phi]^\top\)，\(b_\phi\) 是雷达安装偏差 |
+| 过程 | (K5) 一步欧拉，区间 \([t_k,t_{k+1}]\) 用右端点输入 \(u_{k+1}\)；\(F=I+\Delta t\,f_x\)，\(f_x\) 只有第一行非零，为 \([-a,\,-1,\,0]\) |
+| 过程噪声 | \(Q_{00}=\eta\,\Delta t\,q_\phi+\Delta t^2\big[(\partial\dot\phi/\partial r_1)^2\sigma_{r1}^2+(\partial\dot\phi/\partial U)^2\sigma_U^2\big]\)，\(Q_{11}=\Delta t\,q_b\)，\(Q_{22}=\Delta t\,q_{b_\phi}\)，非对角为 0；开环时 \(\eta=4\)（固定） |
+| 量测 | \(z=\phi+b_\phi+v\)，\(H=[1,0,1]\)，\(S=P_{00}+P_{02}+P_{20}+P_{22}+R\) |
+| 更新 | 马氏门限 \(d=y^2/S>9\) 拒绝；Joseph 更新；不做显式对称化 |
+| 历史 | \(\{t_k,x_k,P_k,u_k\}\)，`historyHorizon` 默认 0.4 s，裁剪后至少留 1 帧 |
+| 对齐 | `nearestFrame`：落到时间最近的已存帧，不切分；20 Hz 下对齐误差最大 25 ms |
+| 窗口 | stamp 早于最老帧 \(10^{-9}\) s 以上或晚于最新帧 0.05 s 以上时丢弃并计数；不检查扫描戳顺序 |
+| 重推 | 从落点帧用缓存输入前推到当前，重推段的开环标志强制为假（不膨胀 \(Q\)） |
+| 开环 | 拒绝计数 \(\ge3\) 或 \(t-\)`lastAcceptedStamp` \(>0.4\) s；只有这一个标志 |
+| 生命周期 | 未初始化时 `predict` 自动 `reset(t, 0)`；同一或更早时刻的输入覆盖最新帧的输入；非有限雷达包抛异常 |
+| 输出 | \(\hat\phi=x_0\)，\(\hat{\dot\phi}=r_1-(r_{2,\text{kin}}+\hat b_{r2})\)，另有 `lidarBias`、完整 \(3\times3\) 协方差等 |
+
+v1 的配置字段与当前字段的对应见 A.3 末的映射表。
+
+### A.2 v1 中已被纠正的结论
+
+迁移时不要沿用下表"v1 的写法或行为"一列的任何一条：
+
+| # | v1 的写法或行为 | 问题 | 当前做法 | 见 |
+|---|---|---|---|---|
+| 1 | 2.1 节写 \(v_{P_h,y2}=-U\sin\phi+\ell_hr_1\cos\phi\)，2.2 节写 \(v_{P_h,y2}=-L_2r_2\) | 两式联立得 \(r_2=(U\sin\phi-\ell_hr_1\cos\phi)/L_2\)，与紧接着给出的 (K5) 在 \(\ell_h\) 项上符号相反，推导自相矛盾；\(\ell_h=0\) 时看不出来。v1 代码用的是正确的最终式 | 旋转矩阵 \(\mathcal R(\phi)\) 与 \(v_{P_h,y2}=+L_2r_2\) 成对使用，并用单位向量点积独立核对 | 5.3–5.4 节 |
+| 2 | 状态含 \(b_\phi\)，\(H=[1,0,1]\) | 冻结工作点下可观性矩阵秩 2，\(b_\phi\) 与 \(\phi\)、\(b_{r2}\) 分不开，对精度无贡献 | 删去 \(b_\phi\)；安装偏差离线标定后从量测中减掉 | 7.4 节 |
+| 3 | \(q_\phi\) 单位标为 rad²/s²；\(Q\) 只填对角；输入噪声按逐拍方差乘 \(\Delta t^2\) | 单位标错（实际按 \(q\Delta t\) 使用，即 rad²/s）；丢掉 \(\phi\)–\(b_{r2}\) 交叉项与 \(q_bT^3/3\) 项；噪声随步长的变化与区间切分不自洽 | 全部参数是连续 PSD，用 Van Loan (F19) 离散 | 8.1–8.3 节 |
+| 4 | \(b_{r2}\) 只吸收"慢残差" | \(b_{r2}\) 是两根轴侧偏之差折算的横摆角速度，随整车横向动态变化；本车稳态时与 \(r_2\) 反号 | (F6)–(F6c)；随机游走只能被动追赶，这是 \(\dot\phi\) 幅值偏瘦的结构原因 | 5.5–5.6 节 |
+| 5 | `historyHorizon` "严格大于最大时延，建议 \(\tau_{\max}+\Delta t_{\text{ctrl}}\)" | 少一个周期：服务量化与 `trim()` 各吃掉一个控制周期 | \(\ge\tau_{\text{可见,max}}+2\Delta t_{\text{ctrl}}\)，默认 0.55 s，配置层校验 | 9.6 节 |
+| 6 | 只有一个开环标志，`lostTimeout` 0.4 s，长时延下误亮；"建议 \(\ge\tau_{\max}+T_{\text{lidar}}\)" | 信息年龄峰值是扫描周期 + 最大时延 + 最大服务等待（0.55 s），而且开环与断链是两回事 | `lostTimeout` 默认 0.6 s；另设 `arrivalGap` / `linkTimeout` / `linkStalled` | 第 10 章 |
+| 7 | 最近帧对齐，不插值 | 最大对齐误差半个控制周期，对 0.5° 级雷达不可忽略 | 默认在扫描戳处精确切分；吸附只作遗留选项 `snapToNearestFrame` | 9.5 节 |
+| 8 | 不检查扫描戳顺序 | 只重推输入时，迟到的较早扫描会抹掉已融合的较新校正 | 扫描戳单调前提，`outOfOrder` / `duplicate` 拒绝并计数 | 9.1 节 |
+| 9 | 未初始化时 `predict` 自动以 \(\phi=0\) 起步；同一或更早时刻的输入改写最新帧输入 | 静默给出编造的初值；改写已传播帧的输入使重推偏离前向过程 | 未 `reset` 抛 `logic_error`；时间倒退抛 `invalid_argument`；同一时刻样本不改历史 | 9.3 节、第 12 章 |
+| 10 | 比最新帧晚 50 ms 以内的扫描也接受，融合到最新帧 | 等于用最新输入外推，凭空造信息 | 晚于最新帧 \(10^{-9}\) s 即 `aheadOfInputs`，先 `predict` 再 `update` | 9.4 节 |
+| 11 | 非有限雷达包抛异常 | 控制回路因一个坏包栈展开 | 返回 `nonFinite`，并清零本次量测诊断 | 9.4 节 |
+| 12 | 重推段强制不膨胀 \(Q\) | 重推跨度超过 `lostTimeout` 时低估不确定性 | 噪声倍率在每段左端点按信息年龄求值，与准时滤波一致 | 9.4 节 |
+| 13 | `predict` 只检查时间、\(r_1\)、\(U\) 有限 | 当前转角进入动力学模型的状态方程 | 四项全查 | 第 12 章 |
+| 14 | 初始方差 \(1.2181\times10^{-3}\) | 不是精确的 \((2°)^2\) | \(1.2185\times10^{-3}\) | 第 11 章 |
+
+### A.3 从 v1 升级到当前版本
+
+目标仓已按 v1 实现时，按下面顺序改，每步做完跑对应验收：
+
+1. **模型。** 删 \(b_\phi\)，状态 3 → 2 维；\(H\) 改为 \([1,0]\)，\(\hat z=\text{wrap}(\phi)\)；输出与日志
+   去掉 `lidarBias`、`covarianceLidarBias`、`kalmanGainLidarBias`。实车若有安装偏差，离线标定后
+   在量测入口减掉。验收：第 15 章步骤 4。
+2. **噪声。** 配置改成连续 PSD（见下表）；\(Q_d\) 改用 Van Loan (F19)，保留交叉项；开环倍率改为
+   可配的 `coastingProcessNoiseScale`，只乘 \(q_\phi\)。运动学 \(P\) 递推的 \(F\) 仍取 \(I+A\Delta t\)。
+   验收：第 15 章步骤 5。
+3. **时延外壳。** 最近帧对齐改为精确切分，先在临时帧上判门限、接受后才插入；加扫描戳单调
+   校验与 8 个结局码；`aheadOfInputs` 的容差收紧到 \(10^{-9}\) s；加硬年龄检查；`trim()` 至少留
+   2 帧并加 `maximumFrames` 上限；每次传播与 Joseph 更新后对称化；重推段的噪声倍率改为左端点
+   规则。验收：第 15 章步骤 6，尤其是等价性一条。
+4. **生命周期。** 未 `reset` 的 `predict` 抛异常；时间倒退抛异常；同一时刻样本不改历史帧，只
+   更新发布用的最新输入；非有限雷达包返回 `nonFinite`；`predict` 检查转角有限。验收：16.1 节
+   对应用例。
+5. **参数与配置校验。** `historyHorizon` 0.4 → 0.55 s，并在配置层校验 9.6 节的关系；
+   `lostTimeout` 0.4 → 0.6 s；新增 `linkTimeout`、`maximumFrames`、`snapToNearestFrame`；初值改为
+   精确的 \((2°)^2\)。
+6. **健康字段。** 新增 `informationAge`、`arrivalGap`、`linkStalled`、`hasAcceptedMeasurement`、
+   `outcome`、`repropagatedFrames`；上层的失效策略按第 10 章的示例改写。
+7. **可选：动力学模型。** 以对照模式并跑（第 13 章开关 c、第 15 章步骤 8），达到 16.3 节门槛
+   再替换默认。
+
+配置字段对应：
+
+| v1 字段（默认） | 当前字段（默认） | 变化 |
+|---|---|---|
+| `historyHorizon`（0.4 s） | `historyHorizon`（0.55 s） | 规则改为 9.6 节 |
+| `measurementVariance`（\((1°)^2\)） | 同名（\((1°)^2\)） | 不变；demo 默认跟随雷达噪声 |
+| `processArticulationRateVariance`（\(2.742\times10^{-3}\)，标作 rad²/s²） | `noiseDensity.articulationRate`（\(2.742\times10^{-3}\) rad²/s） | 数值照搬：v1 本来就按 \(q\Delta t\) 使用，只是单位标错 |
+| `processTrailerYawBiasVariance`（\(2\times10^{-4}\)） | `noiseDensity.trailerYawBias`（\(2\times10^{-4}\) rad²/s³） | 数值照搬；Van Loan 离散后多出交叉项与 \(T^3\) 项 |
+| `processLidarBiasVariance`（\(10^{-10}\)） | — | 删除 |
+| `truckYawRateVariance`（\(2.742\times10^{-5}\)） | `noiseDensity.truckYawRate`（\(2.742\times10^{-5}\) rad²/s） | 语义改变，见表后说明 |
+| `speedVariance`（0.04） | `noiseDensity.speed`（0.04 m²/s） | 同上 |
+| `mahalanobisGate`（9） | 同名（9） | 不变 |
+| `consecutiveRejectLimit`（3） | 同名（3） | 计数规则见 9.4 节 |
+| `lostTimeout`（0.4 s） | 同名（0.6 s） | 判据不变，阈值改变 |
+| —（固定 4） | `coastingProcessNoiseScale`（4） | 新增，可配 |
+| `initialArticulationVariance`、`initialTrailerYawBiasVariance`（\(1.2181\times10^{-3}\)） | 同名（\(1.2185\times10^{-3}\)） | 精确 \((2°)^2\) |
+| `initialLidarBiasVariance`（\(2.742\times10^{-5}\)） | — | 删除 |
+| — | `processModel`、`linkTimeout`、`maximumFrames`、`snapToNearestFrame`、`noiseDensity.truckLateralVelocity`、`noiseDensity.trailerYawRate`、`initialTruckLateralVelocityVariance`、`initialTrailerYawRateVariance`、`modelRefreshSpeedStep`、`minimumModelSpeed` | 新增，见第 11 章 |
+
+**输入噪声的语义变化。** v1 把 \(\sigma_{r1}^2,\sigma_U^2\) 当成逐样本方差，按 \(\Delta t^2\) 计入 \(Q_{00}\)；
+当前把它们当成连续 PSD，按 \(\Delta t\) 计入。若目标仓标定的是采样周期 \(\Delta t_s\) 下的逐样本
+方差 \(\sigma^2\)，等效 PSD 约为 \(\sigma^2\Delta t_s\)。当前默认沿用了 v1 的数值，在 20 Hz 下这一项
+因此比 v1 大 20 倍；按默认值估算，它只占 \(Q_{00}\) 的约 1%（\(\sigma_{r1}^2/q_\phi=0.01\)）。
+
+### A.4 v1 的仿真验证记录
+
+下列数据来自 v1 实现，**当前代码不能复现**，运行目录 `runs/20260921_*` 也没有随仓库保存。
+共同条件：路径跟踪；融合打开且估计值进入控制回路（v1 只有一个开关）；雷达 10 Hz、
+噪声 4°，\(R=(4°)^2\)；\(q_\phi=(3°/\text{s})^2\)，\(q_b=2\times10^{-4}\)；门限 9；`historyHorizon` 0.4 s；
+控制 20 Hz；约 32 s。
+
+| 运行 | 设置 | 结果 |
+|---|---|---|
+| `20260921_152621` | 时延 0.1–0.3 s，量化后均值 219 ms | 送达 264、接受 261、门限拒 3；EKF 对 Plant RMSE 1.70°，原始迟到雷达对当前 Plant 4.49°；幅值比 0.93；相关滞后 1 拍；\(e_y\) RMSE 0.25 m；按时延分层 EKF 误差约 1.5°–1.8°，不随时延变差 |
+| `20260921_153719` | 时延上限加到 0.5 s，均值 320 ms，队列平均 3.5 包 | 150–400 ms 档：送达 172、接受 170、门限拒 2，该档 RMSE 0.9°–2.0°；450 ms 档 14 包、500 ms 档 8 包**全部超窗丢弃**。全段 RMSE 1.78°，幅值比 0.92，最佳滞后 0；接受时马氏距离均值 1.11，\(K_\phi\) 约 0.16；开环标志约一半拍数亮起，而拒绝计数最大仅 2 |
+| `20260921_152003` | 铰接角正弦跟踪 \(\pm20°\)，反馈 \(\hat\phi\) | \(R\) 对齐后门限拒绝 2%，但幅值比约 0.74 |
+
+至今仍然成立的教训：
+
+1. 时延补偿成立，误差不随时延增大；这与 9.8 节的等价性一致。
+2. 历史窗不够时，扫描是被超窗丢弃，而不是被门限拒绝。今天在日志里表现为
+   `staleBeyondWindow` 与 `lidar_dropped_count`（13.3 节），规则已改为 9.6 节的两周期余量。
+3. 按扫描戳计时的开环标志在长时延下误亮。第 10 章拆分 `informationAge` 与 `arrivalGap`、
+   把 `lostTimeout` 定为 0.6 s，就是为此。
+4. \(R\) 必须对齐实际噪声：v1 早期在 3°–4° 雷达噪声下用 1° 的 \(R\)，约 50% 的量测被门限丢弃。
+5. 闭环铰接角跟踪会放大估计器的幅值偏差：v1 为 0.74；当前 K5 的 est/plant 为 0.866，进回路后
+   plant/ref 为 1.156，K27r 的 est/plant 为 1.005（14.2 节）。所以铰接角伺服实验不能当融合验收。
+
+这些数字不能与第 14 章直接比较：滤波器版本、噪声档、估计是否进回路（v1 进回路，第 14 章
+开关 b 关）、路径和统计口径都不同。
+
+### A.5 原文各节在本文中的去向
+
+| v1 原文 | 本文 |
+|---|---|
+| 开头"在已有 EKF 类上扩充"的要求、0 节冻结结论与四条硬约束 | 0.3 节（按当前规则更新）；冻结时的数字见 A.4 |
+| 0.1 节移植架构：分层图、最小扩展、函数映射 | 第 15 章步骤 3（按当前代码更新） |
+| 对照实现文件表 | 第 12 章开头 |
+| 1.1 节符号 | 第 3 章 |
+| 1.2 节传感器 | 1.1 节（转角在动力学模型里改为输入） |
+| 1.3 节时序图 | 2.4 节 |
+| 2.1–2.2 节 (K5) 推导 | 5.2–5.4 节（中间式已纠正，A.2 第 1 条） |
+| 2.3 节与 Plant (K27) 的差 | 5.5–5.6 节、14.2 节 |
+| 3 节方案对比 | 2.3 节 |
+| 4.1–4.8 节状态、过程、\(Q\)、量测、门限、Joseph | 第 5、7、8 章（3 状态与逐拍 \(Q\) 已废弃，A.1–A.2） |
+| 4.9 节历史缓冲与重传播 | 9.2–9.5 节 |
+| 4.10 节 coasting | 第 10 章 |
+| 4.11 节输出给 MPC | 1.3、5.8、6.6 节 |
+| 5 节 demo 雷达仿真 | 13.2 节 |
+| 6 节参数 | 第 11 章；字段映射见 A.3 |
+| 7 节已有 EKF 契约、每拍调用顺序、验收 | 第 15 章步骤 3、第 12 章生命周期契约、16.1 节 |
+| 8 节运行记录与复盘顺序 | 13.3 节 |
+| 9 节仿真验证 | A.4 |
+| 10 节已知限制 | 第 17 章；v1 特有的几条已在当前版本解决（A.2） |
+| 11 节移植清单与"何时改方案" | 第 15 章、16.3 节末 |
+
+---
+
+## 附录 B：实现规格速查
+
+一页纸的规格索引，实现时逐条对照；数值与细节以正文为准。
+
+**接口（第 12 章）。** 输入 `ArticulationInputs{time, truckYawRate, speed, steering}`（s、rad/s、m/s、rad），
+每个控制拍一次；量测 `ArticulationLidarMeasurement{stamp, articulation}`，`stamp` 是扫描时刻；输出
+\(\hat\phi\to x_c[4]\)、\(\hat{\dot\phi}\to x_c[5]\)，外加第 10 章的健康字段。调用顺序：`configure` →
+`reset(time, φ0)` → 每拍 `predict`，报文到达时 `updateLidar`。
+
+**运动学模型（默认，第 5 章）。**
+
+| 项 | 规格 |
+|---|---|
+| 状态 | \(x=[\phi,\,b_{r2}]^\top\) |
+| 均值 | \(r_{2,\text{kin}}=(U\sin\phi+\ell_hr_1\cos\phi)/L_2\)；\(\phi^+=\text{wrap}\big(\phi+\Delta t\,(r_1-r_{2,\text{kin}}-b_{r2})\big)\)，输入取区间右端点；\(b_{r2}\) 不变 |
+| \(F\) | \(I+A\Delta t\)，\(A=\begin{bmatrix}-a&-1\\0&0\end{bmatrix}\)，\(a=(U\cos\phi-\ell_hr_1\sin\phi)/L_2\) |
+| \(Q_c\) | \(\operatorname{diag}\big(\eta q_\phi+g_r^2\sigma_{r1}^2+g_U^2\sigma_U^2,\ q_b\big)\)，\(g_r=1-\ell_h\cos\phi/L_2\)，\(g_U=-\sin\phi/L_2\) |
+| \(Q_d\) | Van Loan (F19)，只取 \(Q_d\) |
+| 量测 | \(H=[1,0]\) |
+| 输出 | \(\hat{\dot\phi}=r_1-\big(r_{2,\text{kin}}(\hat\phi)+\hat b_{r2}\big)\)，\(r_1\) 取最新输入样本 |
+
+**动力学模型（可选，第 6 章）。**
+
+| 项 | 规格 |
+|---|---|
+| 状态与输入 | \(x=[v_{y1},\,r_2,\,\phi]^\top\)，\(u=[r_1,\,\delta]^\top\) |
+| 矩阵 | (K27) 第 1、3、4 行，\(r_1\) 列移入输入 (F12)；在 \(U_s=\max\big(U_{\min},\Delta_U\operatorname{round}(U/\Delta_U)\big)\) 处建立，中点远离零 |
+| 均值与 \(F\) | 5×5 增广矩阵指数（精确零阶保持）；\(F\) 取其左上 3×3 块 |
+| \(Q_c\) | \(\operatorname{diag}(q_{v_{y1}},q_{r_2},\eta q_\phi)+\sigma_{r1}^2\,b_rb_r^\top\)，\(b_r=B_{\text{dyn}}[:,0]\)；\(Q_d\) 用 Van Loan |
+| 量测 | \(H=[0,0,1]\) |
+| 输出 | \(\hat{\dot\phi}=r_1-\hat r_2\) |
+
+**量测更新（两个模型共用，7.2 节）。** \(\hat z=\text{wrap}(\phi)\)，\(y=\text{wrap}(z-\hat z)\)，
+\(S=HPH^\top+R\)；\(S\le0\) 或非有限时抛异常；\(d=y^2/S\)，\(d>9\) 或为 NaN 判 `gated`，状态不变；
+否则 \(K=PH^\top/S\)，\(x\leftarrow x+Ky\)，wrap \(\phi\)，Joseph 更新 (F15)，对称化。
+
+**时延外壳（9.2–9.6 节）。**
+
+| 操作 | 规则 |
+|---|---|
+| 帧 | `{time, inputs, state, covariance}`，时间严格升序；区间 \([t_k,t_{k+1}]\) 用 \(u_{k+1}\)；帧的输入一经传播不再改写 |
+| `predict(u, t)` | \(t<t_{\text{back}}-10^{-15}\) 抛异常；\(t\le t_{\text{back}}+10^{-15}\) 不动历史；否则以 \(\eta=\)`noiseScale`\((t_{\text{back}})\) 传播一步、对称化、压入、`trim()` |
+| `trim()` | 帧数 \(>2\) 且跨度 \(>\)`historyHorizon`\(+10^{-12}\) 时弹出最老帧；再执行 `maximumFrames` 上限 |
+| `update(stamp, z)` 前置校验 | 依次：`notInitialized`；`nonFinite`；与上一条已处理戳相等 → `duplicate`；更早 → `outOfOrder`（计数）；早于最老帧 \(-10^{-9}\) 或早于最新帧 \(-\)`historyHorizon`\(-10^{-9}\) → `staleBeyondWindow`（计数）；晚于最新帧 \(+10^{-9}\) → `aheadOfInputs`；通过后记为已处理 |
+| 定位与切分 | 与某帧相差 \(\le10^{-12}\) s 时落在该帧；否则从左邻帧用右邻帧的输入传播到 stamp，得到临时帧（\(\eta\) 在左邻帧时刻求值）。`snapToNearestFrame` 为真时改为落在最近帧 |
+| 门限与提交 | 在落点帧或临时帧上更新；被门限拒绝则历史不变（临时帧丢弃）；接受则插入临时帧，从落点起用缓存输入逐帧重推到当前，再执行 `maximumFrames` |
+| 开环倍率 | `noiseScale(t)` 在 \(t-\)`lastAcceptedStamp` \(>\)`lostTimeout` 或拒绝计数 \(\ge\)`consecutiveRejectLimit` 时取 `coastingProcessNoiseScale`，否则取 1。接受时 `lastAcceptedStamp` 置为落点，计数清零 |
+| 健康 | `informationAge` \(=t_{\text{f}}-\)`lastAcceptedStamp`；`arrivalGap` \(=t_{\text{f}}-t_{\text{f,acc}}\)（首次接受前从复位时刻起算）；`coasting` 即上一行的开环条件；`linkStalled` 为 `arrivalGap` \(>\)`linkTimeout` |
+
+**默认参数（第 11 章）。** \(q_\phi=2.742\times10^{-3}\) rad²/s；\(q_b=2\times10^{-4}\) rad²/s³；
+\(\sigma_{r1}^2=2.742\times10^{-5}\) rad²/s；\(\sigma_U^2=0.04\) m²/s；\(q_{v_{y1}}=0.05\) m²/s³；
+\(q_{r_2}=1.5\times10^{-4}\) rad²/s³；\(R=(1°)^2\)（情况 A 取雷达噪声方差）；门限 9；拒绝计数阈值 3；
+`lostTimeout` 0.6 s；\(\eta=4\)；`linkTimeout` 0.5 s；`historyHorizon` 0.55 s；`maximumFrames` 4096；
+`snapToNearestFrame` 为假；初始方差 \(P_\phi=(2°)^2\)，\(P_{b_{r2}}=P_{r_2}=(2°/\text{s})^2\)，\(P_{v_{y1}}=0.25\)；
+\(\Delta_U=0.25\) m/s，\(U_{\min}=0.5\) m/s。
+
+**最少要过的验收（16.1 节）。** 延迟融合等于细化网格上的准时融合（\(10^{-12}\) 相对容差）；
+亚帧扫描落在自己的戳上；被门限拒绝的亚帧扫描不改历史；8 个结局码与计数规则；
+同一时刻的第二个样本不改历史；固定 200 ms 时延下优于原始迟到量测与开环预测；
+配置层拒绝余量不足两个控制周期的历史窗。

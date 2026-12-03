@@ -30,6 +30,14 @@ struct Parameters {
     double d1{};
     double vx{};
 
+    // Multi-axle groups (docs/5, section 3.4). Stiffness-weighted radius of
+    // gyration of the tractor rear group and of the semitrailer group about
+    // their load centroids, which stay at -b1 and -b2. The group then adds the
+    // yaw damping -C g^2 r / U to its body. Zero is a single axle (the (K27) of
+    // docs/1); three equal axles at spacing s give s * sqrt(2/3), a tandem s/2.
+    double tractorRearGroupRadius{};
+    double semitrailerGroupRadius{};
+
     [[nodiscard]] std::string validationError() const;
 };
 
@@ -72,6 +80,15 @@ struct DynamicLinearModel {
     double hitchInput{};
 };
 
+// Tractor running without a semitrailer (docs/5, section 9.2):
+// z = [vy1, r1]^T, zDot = A z + B delta. The rows of (K27) for the tractor
+// without the hitch force; it uses m1, iz1, a1, b1, c1f, c1r,
+// tractorRearGroupRadius and vx and ignores the semitrailer fields.
+struct TractorLinearModel {
+    Matrix<2, 2> a{};
+    Vector<2> b{};
+};
+
 // xc = [ey, eyDot, ePhi, ePhiDot, theta12, theta12Dot]^T.
 // xcDot = A xc + B delta + Ecurvature*kappa + EcurvatureRate*kappaDot.
 struct ErrorLinearModel {
@@ -95,6 +112,10 @@ struct ErrorLinearModel {
     const KinematicState& state);
 
 [[nodiscard]] DynamicLinearModel buildDynamicModel(
+    const Parameters& parameters);
+
+// Throws std::invalid_argument when a tractor field it uses is not physical.
+[[nodiscard]] TractorLinearModel buildTractorModel(
     const Parameters& parameters);
 
 [[nodiscard]] ErrorLinearModel buildErrorModel(

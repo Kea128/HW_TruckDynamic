@@ -6,7 +6,18 @@ add_library(truck_model
     src/articulation_estimator.cpp
     src/lateral_mpc.cpp
     src/linear_discretization.cpp
+    src/online_stiffness_adapter.cpp
+    src/online_stiffness_identifier.cpp
+    src/particle_swarm.cpp
+    src/periodic_direct_identifier.cpp
     src/reference_path.cpp
+    src/steady_state_gradient.cpp
+    src/stiffness_data.cpp
+    src/stiffness_direct_calibration.cpp
+    src/stiffness_identification.cpp
+    src/stiffness_model.cpp
+    src/tractor_direct_calibration.cpp
+    src/tractor_prediction_error.cpp
 )
 target_include_directories(truck_model PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -25,6 +36,77 @@ if(BUILD_TESTING)
     add_executable(truck_model_tests tests/test_articulated_vehicle.cpp)
     target_link_libraries(truck_model_tests PRIVATE truck_model)
     add_test(NAME truck_model_tests COMMAND truck_model_tests)
+    # Standalone cornering-stiffness identifier, periodic PSO batch, online
+    # identifier and their hybrid (docs/5 appendices D-F): built from their own
+    # headers and the standard library only, nothing else linked (the batch,
+    # online and hybrid tests run jobs on a std::thread).
+    find_package(Threads REQUIRED)
+    add_executable(truck_standalone_identifier_tests
+        standalone/cornering_stiffness_identifier_test.cpp)
+    add_executable(truck_standalone_pso_tests
+        standalone/periodic_pso_identifier_test.cpp)
+    add_executable(truck_standalone_online_tests
+        standalone/online_stiffness_identifier_test.cpp)
+    add_executable(truck_standalone_hybrid_tests
+        standalone/online_hybrid_identifier_test.cpp)
+    target_link_libraries(truck_standalone_pso_tests PRIVATE Threads::Threads)
+    target_link_libraries(truck_standalone_online_tests PRIVATE Threads::Threads)
+    target_link_libraries(truck_standalone_hybrid_tests PRIVATE Threads::Threads)
+    foreach(target truck_standalone_identifier_tests truck_standalone_pso_tests
+                   truck_standalone_online_tests truck_standalone_hybrid_tests)
+        target_compile_features(${target} PRIVATE cxx_std_17)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /W4 /permissive-)
+        else()
+            target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+        add_test(NAME ${target} COMMAND ${target})
+    endforeach()
+endif()
+
+# Truth simulator, offline/online stiffness study and its tests (docs/5).
+# Headless and dependency-free like the core library.
+option(TRUCK_MODEL_BUILD_STIFFNESS_STUDY
+    "Build the cornering-stiffness truth simulator, study tool and tests" ON)
+if(TRUCK_MODEL_BUILD_STIFFNESS_STUDY)
+    add_library(truck_stiffness_study_core
+        examples/stiffness_study/campaign.cpp
+        examples/stiffness_study/manoeuvres.cpp
+        examples/stiffness_study/online_switching.cpp
+        examples/stiffness_study/sensor_model.cpp
+        examples/stiffness_study/svg_plot.cpp
+        examples/stiffness_study/truth_vehicle.cpp
+    )
+    target_link_libraries(truck_stiffness_study_core PUBLIC truck_model)
+    target_include_directories(truck_stiffness_study_core PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/examples/stiffness_study
+    )
+    add_executable(truck_stiffness_study examples/stiffness_study/study_main.cpp)
+    target_link_libraries(truck_stiffness_study PRIVATE truck_stiffness_study_core)
+    # Every candidate scheme of docs/5 appendix C on identical data.
+    add_executable(truck_stiffness_schemes
+        examples/stiffness_study/scheme_benchmark.cpp
+        examples/stiffness_study/scheme_direct.cpp
+        examples/stiffness_study/scheme_direct_swarm.cpp
+        examples/stiffness_study/scheme_filters.cpp
+        examples/stiffness_study/scheme_library.cpp
+    )
+    target_link_libraries(truck_stiffness_schemes PRIVATE truck_stiffness_study_core)
+    foreach(target truck_stiffness_study_core truck_stiffness_study truck_stiffness_schemes)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+        else()
+            target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endforeach()
+
+    if(BUILD_TESTING)
+        add_executable(truck_stiffness_tests tests/test_stiffness_estimation.cpp)
+        target_link_libraries(truck_stiffness_tests PRIVATE truck_stiffness_study_core)
+        target_include_directories(truck_stiffness_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/standalone)
+        add_test(NAME truck_stiffness_tests COMMAND truck_stiffness_tests)
+    endif()
 endif()
 
 option(TRUCK_MODEL_BUILD_DEMO "Build the MPC demo session library and its tests" ON)
